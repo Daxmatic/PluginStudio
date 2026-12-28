@@ -11,6 +11,7 @@ import SwiftUI
 
 struct BuildView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openWindow) private var openWindow
     /// Shared with the Studio, so building here builds the project being edited there.
     private var runner: BuildRunner { model.build }
     @State private var expanded: Set<String> = []
@@ -251,8 +252,13 @@ struct BuildView: View {
                     .padding(8).frame(maxWidth: .infinity, alignment: .leading)
                     .background(.background.tertiary, in: RoundedRectangle(cornerRadius: 8))
             }
-            Text("Tell your MPC: MPC OS 3.10.1 or later, with External Plugin Support enabled (Preferences → Enhancements (Beta)).")
-                .font(.caption).foregroundStyle(.tertiary)
+            HStack(spacing: 6) {
+                Text("Your MPC needs MPC OS 3.10.1 or later, External Plugin Support (Preferences → Enhancements (Beta)) and, to install from here, developer mode.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button("How?") { openWindow(id: HelpView.windowID, value: HelpTopic.mpc.id) }
+                    .buttonStyle(.link).font(.caption)
+                    .help("Open the Your MPC help page")
+            }
 
             Divider().padding(.vertical, 4)
             sshSection

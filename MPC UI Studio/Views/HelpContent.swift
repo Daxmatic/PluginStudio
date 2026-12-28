@@ -26,7 +26,7 @@ struct HelpTopic: Identifiable, Hashable {
     static func == (a: HelpTopic, b: HelpTopic) -> Bool { a.id == b.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 
-    static let all: [HelpTopic] = [overview, tutorial, setup, agent, studio, library, swapping, play, checks, layout, desktop, build, shortcuts, troubleshooting]
+    static let all: [HelpTopic] = [overview, tutorial, setup, mpc, agent, studio, library, swapping, play, checks, layout, desktop, build, shortcuts, troubleshooting]
 
     // MARK: Pages
 
@@ -48,7 +48,8 @@ struct HelpTopic: Identifiable, Hashable {
         .heading("1. Check your setup"),
         .steps([
             "Open Setup (⌘1). Every line should show a green tick: python3, Zig, the two SDK folders and, for the agent, either the Claude command-line tool or an Anthropic API key.",
-            "If something is red, use Choose… to point to the right file or folder, then Check. The sidebar footer says \"Toolchain ready\" when all is well."
+            "If something is red, use Choose… to point to the right file or folder, then Check. The sidebar footer says \"Toolchain ready\" when all is well.",
+            "Prepare your MPC too: MPC OS 3.10.1 or later with External Plugin Support turned on. The Your MPC page in this help lists every setting."
         ]),
         .heading("2. Create a plugin"),
         .steps([
@@ -99,6 +100,35 @@ struct HelpTopic: Identifiable, Hashable {
         ]),
         .text("Use Choose… to select a different file or folder and Check to test it again."),
         .tip("The agent can search the web and fetch web pages when the Claude command-line engine is selected. Avoid putting private information in your prompts.")
+    ])
+
+    static let mpc = HelpTopic(id: "mpc", title: "Your MPC", symbol: "pianokeys", blocks: [
+        .text("A standalone MPC runs your plugins only when it is set up for third-party plugins. Do this once on the MPC itself."),
+        .heading("1. Update to MPC OS 3.10.1 or later"),
+        .text("Earlier versions cannot load third-party plugins. Check the version under Preferences → Info and update the MPC first if it is older."),
+        .heading("2. Turn on external plugins"),
+        .steps([
+            "Open Preferences → Enhancements (Beta).",
+            "Turn on Enable Enhancements.",
+            "Turn on External Plugin Support."
+        ]),
+        .warning("Third-party plugins can crash the MPC. Save your projects often while you try a new plugin."),
+        .heading("3. Install from this app: developer mode"),
+        .text("Install on the Build screen sends the plugin over the network. For that, the MPC's developer mode must be on; it starts the MPC's SSH server."),
+        .steps([
+            "Open Preferences → Info.",
+            "Tap the version value 3 times, the serial number value 2 times, then the firmware version once.",
+            "Keep the MPC and the Mac on the same network. Find MPCs on the Build screen should now list it."
+        ]),
+        .tip("Switch developer mode off again when you are on a network you don't control, such as a venue or a hotel."),
+        .heading("Without developer mode"),
+        .text("Copy the built plugin folder (Show output folder on the Build screen) to the VST2 Plugins folder on a USB drive or SD card, and plug it into the MPC."),
+        .heading("Which MPCs"),
+        .bullets([
+            "MPC X, X SE, Live, Live II, One, One+, Key 61, Key 37, Force, MPC Live III, MPC XL and later.",
+            "MPC Sample (firmware 1.4.0 or later) runs effects only, as Knob FX. In MIDI Config turn on Dev Enhancements (Beta) and Custom Plug-In Support, then copy plugins to VST2 Plugins on its microSD card in SD Card Access mode.",
+            "Tested with Plugin Studio on an MPC Live III with MPC OS 3.10 and 3.11. The other models come from the MPC plugin builder SDK, whose documentation is the reference."
+        ])
     ])
 
     static let agent = HelpTopic(id: "agent", title: "Agent", symbol: "sparkles", blocks: [
@@ -252,7 +282,9 @@ struct HelpTopic: Identifiable, Hashable {
             "An image shows a red dashed box: the file it names is missing from the skin folder.",
             "Swap says a component can't be used: it has several parameters or its own definitions. Insert it normally instead.",
             "Nothing happens when you double-click in Play mode: the control has no overlay, or it is not bound to a parameter.",
-            "Saved changes don't show on the MPC: build and install again from Build."
+            "Saved changes don't show on the MPC: build and install again from Build.",
+            "The plugin doesn't appear on the MPC: check MPC OS 3.10.1 or later and External Plugin Support (see Your MPC).",
+            "Find MPCs finds nothing: turn on developer mode, and put the MPC and the Mac on the same network (see Your MPC)."
         ]),
         .text("Files are backed up when saved, so an earlier version of a skin file can be recovered from its backup next to it.")
     ])

@@ -40,6 +40,8 @@ struct SetupView: View {
                             hint: "Where new plugin projects are created. Never inside an SDK repository.")
                 }
 
+                YourMPCSection()
+
                 ManufacturerSection()
 
                 AgentEngineSection()
@@ -74,6 +76,50 @@ struct SetupView: View {
             .buttonStyle(.borderedProminent)
             .disabled(ToolchainItem.allCases.contains { tc.state($0).isChecking })
         }
+    }
+}
+
+/// What the MPC itself needs. The app can't check these settings, so they are listed with a link to the full help page.
+private struct YourMPCSection: View {
+    @Environment(\.openWindow) private var openWindow
+
+    private let items: [(symbol: String, title: String, detail: String)] = [
+        ("arrow.down.circle", "MPC OS 3.10.1 or later",
+         "Earlier versions can't load third-party plugins."),
+        ("puzzlepiece.extension", "External Plugin Support on",
+         "Preferences → Enhancements (Beta): turn on Enable Enhancements and External Plugin Support."),
+        ("network", "Developer mode, to install from this app",
+         "Preferences → Info: tap the version 3×, the serial number 2×, then the firmware version once. Without it, copy the plugin to VST2 Plugins on a USB drive or SD card.")
+    ]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Your MPC").font(.title3.bold())
+                Spacer()
+                Button {
+                    openWindow(id: HelpView.windowID, value: HelpTopic.mpc.id)
+                } label: {
+                    Label("Step by step…", systemImage: "questionmark.circle")
+                }
+                .help("Open the Your MPC help page: every setting, MPC Sample and the supported models")
+            }
+            Text("Set these once on the MPC itself. The app can't check them for you.")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(items, id: \.title) { item in
+                Label {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title).bold()
+                        Text(item.detail).font(.callout).foregroundStyle(.secondary)
+                    }
+                } icon: {
+                    Image(systemName: item.symbol).foregroundStyle(.tint).frame(width: 22)
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -415,4 +461,9 @@ struct FlowLayout: Layout {
         }
         return (CGSize(width: maxX, height: y + rowHeight), frames)
     }
+}
+
+#Preview("Setup", traits: .fixedLayout(width: 960, height: 1500)) {
+    SetupView()
+        .environment(PreviewSupport.demoModel())
 }

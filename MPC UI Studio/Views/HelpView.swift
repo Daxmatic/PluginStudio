@@ -109,3 +109,7 @@ private struct BlockView: View {
 #Preview("Help — Tutorial", traits: .fixedLayout(width: 960, height: 700)) {
     HelpView(initialTopic: .tutorial)
 }
+
+#Preview("Help — Your MPC", traits: .fixedLayout(width: 960, height: 1100)) {
+    HelpView(initialTopic: .mpc)
+}
