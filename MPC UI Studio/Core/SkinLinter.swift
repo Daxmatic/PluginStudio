@@ -135,6 +135,7 @@ enum SkinLinter {
 
         issues += radioIssues(leaves)
         issues += missingImages(leaves, folder: folder)
+        if !desktop { issues += pictureSizeIssues(leaves, folder: folder) }
         return issues.sorted { $0.severity > $1.severity }
     }
 
@@ -193,6 +194,40 @@ enum SkinLinter {
                     issues.append(LintIssue(severity: .error, message: "“\(node.name)” points at \(path), which does not exist.",
                                             fix: "Pick an existing image or restore the file.", nodeID: node.id))
                 }
+            }
+        }
+        return issues
+    }
+
+    /// The MPC draws pictures at their own size, not scaled to the widget: a Regular image of another size
+    /// looks cut off or out of place, and a button picture larger than its button is cut off (docs/ui-reference.md;
+    /// the SDK validator warns about both). A film strip's frames are stretched, so those are fine.
+    private static func pictureSizeIssues(_ nodes: [SceneNode], folder: URL) -> [LintIssue] {
+        var issues: [LintIssue] = []
+        var sizes: [String: CGSize?] = [:]
+        var reported = Set<String>()        // a shared component's picture is reported once, not once per use
+        for node in nodes where node.boundsKind == "Absolute" {
+            let keys: [String]
+            if node.type == "Button" {
+                keys = ["onImage", "offImage"]
+            } else if node.type == "Image", node.data["imageType"]?.stringValue != "FilmStrip" {
+                keys = ["image"]
+            } else { continue }
+            let r = node.rect
+            for key in keys {
+                guard let path = node.data[key]?.stringValue, !path.isEmpty, path != "hit_area.png" else { continue }
+                if sizes[path] == nil { sizes[path] = TouchFit.pixelSize(at: folder.appending(path: path)) }
+                guard let size = sizes[path] ?? nil else { continue }
+                let wrong = node.type == "Image"
+                    ? abs(size.width - r.width) > 1 || abs(size.height - r.height) > 1
+                    : size.width - r.width > 1 || size.height - r.height > 1
+                let id = "\(node.sharedDefinition ?? node.id)|\(node.name)|\(path)"
+                guard wrong, !reported.contains(id) else { continue }
+                reported.insert(id)
+                issues.append(LintIssue(
+                    severity: .warning,
+                    message: "“\(node.name)” is \(Int(r.width)) × \(Int(r.height)) px, but its picture \(path) is \(Int(size.width)) × \(Int(size.height)) px. The MPC draws it at its own size, so it looks cut off or out of place.",
+                    fix: "Fix all redraws the picture at the widget's size.", nodeID: node.id))
             }
         }
         return issues

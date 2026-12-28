@@ -236,7 +236,7 @@ struct IssuesPanel: View {
             } label: { Label("Fix all pages to SDK values", systemImage: "checkmark.seal").frame(maxWidth: .infinity) }
                 .buttonStyle(.borderedProminent)
                 .disabled(!skin.isEditable)
-                .help("Fixes every page at once: text size and contrast, touch targets of at least 48 px, widgets outside the tab, and radio captions over three characters. One undo step")
+                .help("Fixes every page at once: text size and contrast, touch targets of at least 48 px, widgets outside the tab, radio captions over three characters, switch segments spread evenly in their slot, and pictures resized to their widget. One undo step")
             unconfirmedBox
             ForEach(issues) { issue in
                 Button {

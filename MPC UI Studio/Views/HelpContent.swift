@@ -216,7 +216,7 @@ struct HelpTopic: Identifiable, Hashable {
         .bullets([
             "Set the smallest text size (22–48 px) and the contrast you want on the touch screen. The defaults are 30 px and 7:1.",
             "Fix stage readability enlarges text boxes and recolours text that falls short. One undo reverts it.",
-            "Fix all pages to SDK values (Checks panel, or Edit menu) fixes every page at once: text size and contrast, touch targets of at least 48 px, widgets outside the tab, and radio captions over three characters. One undo reverts it all. Problems that need your decision, such as a parameter that does not exist or a missing image, are only reported.",
+            "Fix all pages to SDK values (Checks panel, or Edit menu) fixes every page at once: text size and contrast, touch targets of at least 48 px, widgets outside the tab, and radio captions over three characters. It also reaches inside shared components: the segments of a switch are spread evenly across the slot at the SDK's size (56 px tall, 8 px apart), and pictures that don't match their widget are redrawn at its size, with corners and icons kept sharp (saved as new files; the originals stay). One undo reverts it all. Problems that need your decision, such as a parameter that does not exist or a missing image, are only reported.",
             "Desktop layouts keep the standard 16 px on-screen rule."
         ])
     ])

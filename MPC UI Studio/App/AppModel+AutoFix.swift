@@ -4,8 +4,9 @@
 //
 //  "Fix all": brings every page of the skin to the SDK's values in one undo step, so nobody has
 //  to walk through each page, label and button.  It fixes what has one clear right answer:
-//  text size and contrast, touch-target size, widgets outside the tab, empty sizes, and radio
-//  captions that have a short form.  What needs a decision (a parameter that does not exist,
+//  text size and contrast, touch-target size, widgets outside the tab, empty sizes, radio
+//  captions that have a short form, and (TouchFit) switches and pictures inside shared components:
+//  segments laid out evenly in their slot, pictures redrawn at their widget's size.  What needs a decision (a parameter that does not exist,
 //  a missing image, overlapping widgets) is left to the design checks to report.
 //
 
@@ -28,13 +29,14 @@ nonisolated enum AutoFix {
 }
 
 struct AutoFixReport: Equatable {
-    var text = 0, contrast = 0, touchSize = 0, moved = 0, captions = 0
-    var total: Int { text + contrast + touchSize + moved + captions }
+    var text = 0, contrast = 0, touchSize = 0, moved = 0, captions = 0, switches = 0, pictures = 0
+    var total: Int { text + contrast + touchSize + moved + captions + switches + pictures }
 
     var summary: String {
         guard total > 0 else { return "Nothing to fix: everything already matches the SDK's values" }
         let parts = [(text, "text enlarged"), (contrast, "recoloured"), (touchSize, "touch targets enlarged"),
-                     (moved, "moved inside the tab"), (captions, "radio captions shortened")]
+                     (moved, "moved inside the tab"), (captions, "radio captions shortened"),
+                     (switches, "switches laid out in their slot"), (pictures, "pictures resized to their widget")]
         return "Fixed " + parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
     }
 }
@@ -60,6 +62,7 @@ extension AppModel {
             fixRadioCaptions(on: skin, into: &report)
         }
         skin.currentTabIndex = originalTab
+        if !skin.file.isDesktop { fixSharedComponents(on: skin, into: &report) }
         skin.endGesture()
         statusMessage = report.summary
         return report
@@ -105,6 +108,35 @@ extension AppModel {
             skin.setRect(id: node.id, to: fixed)
             if tooSmall { report.touchSize += 1 } else { report.moved += 1 }
         }
+    }
+
+    /// Switches, small controls and mismatched pictures inside shared definitions (and pictures on the pages),
+    /// which the per-page fixes leave alone. New pictures are written next to the old ones; undo restores the
+    /// references, the new files stay unused.
+    private func fixSharedComponents(on skin: SkinDocument, into report: inout AutoFixReport) {
+        // Each definition is fitted to the smallest size it is placed at.
+        var sizes: [String: CGSize] = [:]
+        for tab in skin.tabs {
+            for node in tab.nodes where node.isContainer && !node.isImported {
+                let s = node.rect.size
+                sizes[node.type] = sizes[node.type].map { CGSize(width: min($0.width, s.width), height: min($0.height, s.height)) } ?? s
+            }
+        }
+        let folder = skin.folder
+        var tree = skin.tui
+        let result = TouchFit.apply(to: &tree, instanceSizes: sizes) { try? Data(contentsOf: folder.appending(path: $0)) }
+        guard result.report.total > 0 else { return }
+        do {
+            try AssetWriter.write(result.assets, into: folder)
+        } catch {
+            lastError = "Couldn't save the resized pictures: \(error.localizedDescription)"
+            return
+        }
+        images.invalidate()
+        skin.edit { $0 = tree }
+        report.switches += result.report.switches
+        report.touchSize += result.report.grown
+        report.pictures += result.report.pictures
     }
 
     private func fixRadioCaptions(on skin: SkinDocument, into report: inout AutoFixReport) {
