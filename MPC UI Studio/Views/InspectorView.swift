@@ -214,7 +214,7 @@ private struct NodeInspector: View {
             }
             if let current {
                 sharedWiring(parameter: current)
-                Button("Remove this widget's mapping", systemImage: "link.badge.minus") { skin.unbind(node, parameter: current) }
+                Button("Remove this widget's mapping", systemImage: "minus.circle") { skin.unbind(node, parameter: current) }
                     .controlSize(.small)
                     .help("Unbind this widget from Parameter \(current)")
             }

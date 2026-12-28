@@ -43,20 +43,24 @@ struct StageAndRestyleTests {
     }
 
     @Test func fixingBringsTextUpToTheMinimumsAsOneUndoStep() throws {
-        let (skin, model) = try skinWithLabel(height: 24, colour: "ff777777")
+        // 20 px is below every stage minimum the app allows (the SDK's 22 is the lowest). The model uses the
+        // stage limits saved in this Mac's preferences, which the user may have changed, so expect those.
+        let (skin, model) = try skinWithLabel(height: 20, colour: "ff777777")
+        let stage = model.stage
         let before = try #require(skin.currentTab?.nodes.first { $0.type == "Label" })
+        let dim = RGBA.contrast(try #require(RGBA.fromARGB("ff777777")), try #require(RGBA.fromARGB("ff000000"))) < stage.minContrast
 
         let result = model.fixStageReadability()
-        #expect(result.resized == 1 && result.recoloured == 1)
+        #expect(result.resized == 1 && result.recoloured == (dim ? 1 : 0))
 
         let after = try #require(skin.currentTab?.nodes.first { $0.type == "Label" })
-        #expect(after.data["textStyle"]?["font"]?["height"]?.doubleValue == 30)
-        #expect(after.rect.height >= 37 && after.rect.width > before.rect.width)   // the box grew with the text
-        #expect(SkinLinter.lint(tab: try #require(skin.currentTab), folder: skin.folder, stage: .standard).isEmpty)
+        #expect(after.data["textStyle"]?["font"]?["height"]?.doubleValue == stage.minTextPixels)
+        #expect(after.rect.height >= stage.minTextPixels && after.rect.width >= before.rect.width)   // the box fits the text
+        #expect(SkinLinter.lint(tab: try #require(skin.currentTab), folder: skin.folder, stage: stage).isEmpty)
 
         skin.undo()
         let restored = try #require(skin.currentTab?.nodes.first { $0.type == "Label" })
-        #expect(restored.data["textStyle"]?["font"]?["height"]?.doubleValue == 24)
+        #expect(restored.data["textStyle"]?["font"]?["height"]?.doubleValue == 20)
         #expect(restored.rect == before.rect)
 
         // Nothing left to fix the second time round.

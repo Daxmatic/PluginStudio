@@ -301,14 +301,17 @@ struct ComponentStoreTests {
         #expect(store.components.isEmpty)
     }
 
-    /// The 128 components exported from the style library (AllUIStuff/tools/export_library.py) all load
-    /// and insert cleanly. Skipped when the export is not on this machine.
+    /// The components exported from the style library (AllUIStuff/tools/export_library.py, eight per style)
+    /// all load and insert cleanly. Skipped when the export is not on this machine.
     nonisolated private static let exportedLibrary = URL(filePath: "/Users/dax/Development/projects/audio/mpc-plugins/AllUIStuff/library/Components")
 
     @Test(.enabled(if: FileManager.default.fileExists(atPath: ComponentStoreTests.exportedLibrary.path)))
     func exportedStyleLibraryInserts() throws {
         let store = ComponentStore(root: Self.exportedLibrary)
-        #expect(store.components.count == 128)
+        let styles = try FileManager.default.contentsOfDirectory(
+            at: Self.exportedLibrary.deletingLastPathComponent().appending(path: "Styles"), includingPropertiesForKeys: nil)
+            .filter(\.hasDirectoryPath)
+        #expect(store.components.count == styles.count * 8)
         let target = SkinDocument.blank(in: temp("style-target"))
         for component in store.components {
             let generated = try store.instantiate(component, at: CGPoint(x: 23, y: 45), in: target)

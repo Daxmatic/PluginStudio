@@ -169,7 +169,11 @@ struct StudioView: View {
                 }
                 CanvasView(skin: skin, zoom: zoom, showQLinkBounds: showQLinks, showSidebarZone: showSidebarZone,
                            play: playing ? playState : nil)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in
+                        // Refit only on a real resize: scroll bars appearing or disappearing change the size by
+                        // about 15 px, and refitting on that would flip the zoom back and forth for ever.
+                        guard abs(size.width - canvasSize.width) > 24 || abs(size.height - canvasSize.height) > 24 else { return }
                         canvasSize = size
                         if !zoomedByHand { fit() }
                     }
