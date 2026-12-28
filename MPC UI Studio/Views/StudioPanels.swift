@@ -1,0 +1,320 @@
+//
+//  StudioPanels.swift
+//  MPC UI Studio
+//
+//  The left-hand panels of the Studio: pages (tabs), layers (paint order)
+//  and the live design issues list.
+//
+
+import SwiftUI
+
+// MARK: - Pages
+
+struct PagesPanel: View {
+    let skin: SkinDocument
+    @State private var renaming: Int?
+    @State private var newName = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Pages").font(.headline)
+                Spacer()
+                Menu {
+                    Button("New page") { skin.addTab(named: "Page \(skin.tabs.count + 1)") }
+                        .disabled(!skin.canAddPage || skin.pageGroups.count >= TabKey.maxFunctionKeys)
+                    Menu("New sub-page under") {
+                        ForEach(skin.pageGroups) { group in
+                            Button("\(skin.keyLabel(of: group.pages[0])) · \(group.pages[0].name)") {
+                                skin.addSubPage(toFunctionKey: group.fn, named: "Sub \(group.pages.count + 1)")
+                            }
+                            .disabled(!skin.canAddSubPage(toFunctionKey: group.fn))
+                        }
+                    }
+                } label: { Image(systemName: "plus") }
+                    .menuStyle(.borderlessButton).fixedSize()
+                    .help("Add a page, or a sub-page under a page (press the page's key again on the MPC to reach it)")
+                    .disabled(!skin.canAddPage)
+            }
+            // Every page is listed; the list only scrolls when the window is too short for all of them.
+            ScrollView {
+                VStack(spacing: 2) {
+                    ForEach(skin.tabs) { tab in
+                        pageRow(tab)
+                    }
+                }
+            }
+            // Sized to the rows so all pages show; shrinks (and scrolls) only when the window is too short.
+            .frame(maxHeight: CGFloat(skin.tabs.count) * 34 + 4)
+        }
+        .layoutPriority(1)
+    }
+
+    private func pageRow(_ tab: SkinTab) -> some View {
+        let selected = tab.index == skin.currentTabIndex
+        return HStack(spacing: 8) {
+            Text(skin.keyLabel(of: tab))
+                .font(.system(.caption2, design: .monospaced).weight(.bold))
+                .padding(.horizontal, 5).padding(.vertical, 2)
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
+            if renaming == tab.index {
+                TextField("Name", text: $newName)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit { skin.setTabName(newName, tab: tab); renaming = nil }
+            } else {
+                Text(tab.name).lineLimit(1)
+            }
+            Spacer()
+            Text("\(tab.nodes.filter { !$0.isContainer }.count)").font(.caption).foregroundStyle(.secondary)
+        }
+        .padding(.leading, tab.fnKeySubIndex > 0 ? 16 : 0)
+        .padding(.horizontal, 8).padding(.vertical, 5)
+        .background(selected ? Color.accentColor.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+        .onTapGesture { skin.currentTabIndex = tab.index; skin.selection = [] }
+        .contextMenu { pageMenu(tab) }
+    }
+
+    @ViewBuilder
+    private func pageMenu(_ tab: SkinTab) -> some View {
+        Button("Rename") { newName = tab.name; renaming = tab.index }
+        Divider()
+        Button("Add sub-page") { skin.addSubPage(toFunctionKey: tab.fnKeyIndex, named: "Sub \(skin.tabKeys.filter { $0.fn == tab.fnKeyIndex }.count + 1)") }
+            .disabled(!skin.canAddSubPage(toFunctionKey: tab.fnKeyIndex))
+        Button("Move up") { skin.movePage(tab, by: -1) }.disabled(!skin.canMovePage(tab, by: -1))
+        Button("Move down") { skin.movePage(tab, by: 1) }.disabled(!skin.canMovePage(tab, by: 1))
+        Divider()
+        if tab.fnKeySubIndex > 0 {
+            Button("Make main page") { skin.makeMainPage(tab) }.disabled(!skin.canMakeMainPage(tab))
+        }
+        Menu(tab.fnKeySubIndex == 0 && skin.tabKeys.filter { $0.fn == tab.fnKeyIndex }.count > 1 ? "Move with its sub-pages under" : "Make sub-page of") {
+            ForEach(skin.pageGroups.filter { $0.fn != tab.fnKeyIndex }) { group in
+                Button("\(skin.keyLabel(of: group.pages[0])) · \(group.pages[0].name)") { skin.move(tab, underFunctionKey: group.fn) }
+                    .disabled(!skin.canMove(tab, underFunctionKey: group.fn))
+            }
+        }
+        .disabled(skin.pageGroups.count < 2)
+    }
+}
+
+// MARK: - Components
+
+/// The widgets and components of the current page, grouped, so a page can be read at a glance.
+struct ComponentsPanel: View {
+    let skin: SkinDocument
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let tab = skin.currentTab {
+                let components = tab.nodes.filter { $0.isContainer }
+                let widgets = tab.nodes.filter { !$0.isContainer && $0.depth == 0 }
+                Text("On this page").font(.headline)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 2) {
+                        section("Components", count: components.count, nodes: components)
+                        section("Widgets", count: widgets.count, nodes: widgets)
+                    }
+                }
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+    }
+
+    @ViewBuilder
+    private func section(_ title: String, count: Int, nodes: [SceneNode]) -> some View {
+        Text("\(title) · \(count)").font(.caption.weight(.semibold)).foregroundStyle(.secondary).padding(.top, 4)
+        ForEach(nodes) { node in
+            let selected = skin.selection.contains(node.id)
+            HStack(spacing: 7) {
+                Image(systemName: node.category.symbol).frame(width: 18)
+                    .foregroundStyle(node.isContainer ? Color.accentColor : .secondary)
+                Text(node.name).lineLimit(1)
+                Spacer(minLength: 4)
+            }
+            .padding(.horizontal, 6).padding(.vertical, 3)
+            .background(selected ? Color.accentColor.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .contentShape(Rectangle())
+            .onTapGesture { skin.selection = [node.id] }
+        }
+    }
+}
+
+// MARK: - Layers
+
+struct LayersPanel: View {
+    let skin: SkinDocument
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Layers").font(.headline)
+                Spacer()
+                Group {
+                    Button { reorder(+1) } label: { Image(systemName: "square.2.layers.3d.top.filled") }.help("Bring forward")
+                    Button { reorder(-1) } label: { Image(systemName: "square.2.layers.3d.bottom.filled") }.help("Send backward")
+                    Button { skin.duplicate(ids: skin.selection) } label: { Image(systemName: "plus.square.on.square") }.help("Duplicate (⌘D)")
+                    Button(role: .destructive) { skin.delete(ids: skin.selection) } label: { Image(systemName: "trash") }.help("Delete")
+                }
+                .buttonStyle(.borderless)
+                .disabled(skin.selection.isEmpty || !skin.isEditable)
+            }
+            if let tab = skin.currentTab {
+                List(selection: Binding(get: { skin.selection }, set: { skin.selection = skin.selection(after: $0, from: skin.selection) })) {
+                    // Topmost layer first, like a design tool.
+                    ForEach(tab.nodes.reversed()) { node in
+                        row(node).tag(node.id)
+                            .contextMenu {
+                                if node.depth == 0, !node.isImported {
+                                    Button("Select All Like This") { skin.selectAllLike(node) }
+                                    Button("Select All of This Exact Type") { skin.selectAllLike(node, sameTypeOnly: true) }
+                                }
+                            }
+                    }
+                }
+                .listStyle(.plain)
+                .frame(minHeight: 200)
+                .onDeleteCommand {
+                    if skin.isEditable, !skin.selection.isEmpty { skin.delete(ids: skin.selection) }
+                }
+            }
+        }
+    }
+
+    private func reorder(_ step: Int) {
+        guard skin.selection.count == 1, let id = skin.selection.first else { return }
+        skin.reorder(id: id, by: step)
+    }
+
+    private func row(_ node: SceneNode) -> some View {
+        HStack(spacing: 7) {
+            Color.clear.frame(width: CGFloat(node.depth) * 12, height: 1)
+            Image(systemName: node.category.symbol)
+                .frame(width: 18)
+                .foregroundStyle(node.isContainer ? Color.accentColor : .secondary)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(node.name).lineLimit(1)
+                Text(node.isContainer ? "component · \(node.type)" : node.type)
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            if let handle = node.handle, let index = ParameterTable.parameterIndex(of: handle) {
+                Text("P\(index)")
+                    .font(.system(.caption2, design: .monospaced))
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
+            }
+            if node.sharedDefinition != nil && node.depth > 0 {
+                Image(systemName: "link").font(.caption2).foregroundStyle(.orange).help("Part of a shared component: edits affect every use")
+            }
+        }
+    }
+}
+
+// MARK: - Issues
+
+struct IssuesPanel: View {
+    @Environment(AppModel.self) private var model
+    let skin: SkinDocument
+    @State private var confirmRemoveUnconfirmed = false
+
+    var body: some View {
+        let issues = skin.currentTab.map { SkinLinter.lint(tab: $0, folder: skin.folder, file: skin.file, stage: model.stage, params: skin.params) } ?? []
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Design checks").font(.headline)
+                Spacer()
+                if issues.isEmpty {
+                    Label("All clear", systemImage: "checkmark.seal.fill").font(.caption).foregroundStyle(.green)
+                } else {
+                    Text("\(issues.count)").font(.caption.bold()).padding(.horizontal, 7).padding(.vertical, 2)
+                        .background(Color.orange.opacity(0.25), in: Capsule())
+                }
+            }
+            if !skin.file.isDesktop { stageBox }
+            Button {
+                model.fixAllIssues()
+            } label: { Label("Fix all pages to SDK values", systemImage: "checkmark.seal").frame(maxWidth: .infinity) }
+                .buttonStyle(.borderedProminent)
+                .disabled(!skin.isEditable)
+                .help("Fixes every page at once: text size and contrast, touch targets of at least 48 px, widgets outside the tab, and radio captions over three characters. One undo step")
+            unconfirmedBox
+            ForEach(issues) { issue in
+                Button {
+                    if let id = issue.nodeID { skin.selection = [id] }
+                } label: {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: symbol(issue.severity)).foregroundStyle(colour(issue.severity))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(issue.message).font(.callout).multilineTextAlignment(.leading)
+                            if let fix = issue.fix { Text(fix).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading) }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(8)
+                    .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+                }
+                .buttonStyle(.plain)
+                .help("Select the widget this message is about")
+            }
+        }
+    }
+
+    /// Offered when the skin uses widgets the SDK lists as less tested: if the MPC cannot read one,
+    /// the whole file is rejected and every page stays black.
+    @ViewBuilder private var unconfirmedBox: some View {
+        let count = model.unconfirmedWidgetCount(in: skin)
+        if count > 0 {
+            VStack(alignment: .leading, spacing: 8) {
+                Label("\(count) widget\(count == 1 ? "" : "s") the MPC may not read", systemImage: "exclamationmark.triangle.fill")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
+                Text("Envelope, XYPad, Meter, Plotter, HaloDisplay, Indicator, Path, ComboBox and Separator are listed as less tested by the SDK. If the MPC cannot read just one, it rejects the whole TUI.json: all pages black, no response.")
+                    .font(.caption).foregroundStyle(.secondary)
+                Button(role: .destructive) { confirmRemoveUnconfirmed = true } label: {
+                    Label("Remove unconfirmed widgets…", systemImage: "trash").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.bordered)
+                .disabled(!skin.isEditable)
+                .help("Deletes these widgets (with the group each sits in) from every page. One undo step")
+            }
+            .padding(10)
+            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+            .confirmationDialog("Remove widgets the MPC may not read?", isPresented: $confirmRemoveUnconfirmed, titleVisibility: .visible) {
+                Button("Remove \(count)", role: .destructive) { model.removeUnconfirmedWidgets() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("They are deleted from every page together with the group each one sits in. Undo (⌘Z) brings them back.")
+            }
+        }
+    }
+
+    /// The stage-readability limits, with a one-click fix for everything below them.
+    private var stageBox: some View {
+        @Bindable var model = model
+        return VStack(alignment: .leading, spacing: 8) {
+            Label("Readable on stage", systemImage: "theatermasks").font(.subheadline.weight(.semibold))
+            Stepper(value: $model.stage.minTextPixels, in: StageReadability.textRange, step: 2) {
+                Text("Smallest text: \(Int(model.stage.minTextPixels)) px").monospacedDigit()
+            }
+            Picker("Contrast", selection: $model.stage.minContrast) {
+                Text("4.5 : 1 (standard)").tag(4.5)
+                Text("7 : 1 (high)").tag(7.0)
+            }
+                    .help("Contrast ratio text must reach on the touch screen. 7:1 is easiest to read on a dark stage")
+            Button {
+                model.fixStageReadability()
+            } label: { Label("Fix stage readability", systemImage: "wand.and.stars").frame(maxWidth: .infinity) }
+                .buttonStyle(.bordered)
+                .disabled(!skin.isEditable)
+                .help("Raises small labels to your minimum size (their boxes grow with them, inside the Q-Link row) and brightens low-contrast text using the theme's colours. One undo step.")
+        }
+        .padding(10)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func symbol(_ s: LintIssue.Severity) -> String {
+        switch s { case .error: "xmark.octagon.fill"; case .warning: "exclamationmark.triangle.fill"; case .info: "info.circle.fill" }
+    }
+    private func colour(_ s: LintIssue.Severity) -> Color {
+        switch s { case .error: .red; case .warning: .orange; case .info: .blue }
+    }
+}

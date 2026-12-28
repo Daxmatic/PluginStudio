@@ -1,0 +1,13 @@
+Plugin Studio
+Copyright 2026 Daxmatic
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Plugin Studio is an independent project. It is not affiliated with, endorsed by,
+or sponsored by inMusic Brands, Inc. or Akai Professional. "Akai", "Akai
+Professional" and "MPC" are trademarks of inMusic Brands, Inc. They are used
+here only to describe compatibility.
+
+The MPC plugin builder SDK, the MPC SDK, Zig, Python and the Claude CLI are
+separate products under their own licences. They are not included in this
+repository and must be installed separately.

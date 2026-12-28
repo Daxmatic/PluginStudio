@@ -1,0 +1,411 @@
+//
+//  ComponentStore.swift
+//  MPC UI Studio
+//
+//  "My Components": widgets you have styled (or lifted from any existing
+//  plugin skin) saved once and reused in any skin.  Each component is a folder
+//  in Application Support holding component.json (entries with positions
+//  relative to the group's top-left) plus copies of the artwork it uses.
+//
+//  Inserting copies the artwork into the target skin (studio/mine/<id>/),
+//  rewrites image paths, shifts the bounds to the drop point and rebinds the
+//  parameters to free ones, so a saved component never collides with what is
+//  already in the skin.
+//
+
+import CoreGraphics
+import Foundation
+import ImageIO
+import Observation
+
+// MARK: - Model
+
+nonisolated struct SavedComponent: Identifiable, Equatable, Sendable {
+    let id: String
+    var name: String
+    /// Plugin folder it was captured from.
+    var source: String
+    var size: CGSize
+    var folder: URL
+}
+
+enum ComponentStoreError: LocalizedError {
+    case nothingToSave, missingFile(String), damaged
+
+    var errorDescription: String? {
+        switch self {
+        case .nothingToSave:
+            "Select one or more widgets first."
+        case .missingFile(let name): "The saved component is missing \(name)."
+        case .damaged: "The saved component could not be read."
+        }
+    }
+}
+
+// MARK: - Pure JSON helpers
+
+nonisolated enum ComponentCapture {
+
+    /// Every string in the tree that names a PNG file, in document order, without duplicates.
+    static func imagePaths(in json: JSON) -> [String] {
+        var found: [String] = []
+        func walk(_ value: JSON) {
+            switch value {
+            case .string(let s):
+                if s.lowercased().hasSuffix(".png"), !found.contains(s) { found.append(s) }
+            case .array(let items): items.forEach(walk)
+            case .object(let object): object.members.forEach { walk($0.value) }
+            default: break
+            }
+        }
+        walk(json)
+        return found
+    }
+
+    /// Every "Parameter N" the JSON binds to (through remapping or a direct handle), in document order.
+    /// Entries and the shared definitions they use are both searched.
+    static func parameterHandles(in documents: [JSON]) -> [String] {
+        var found: [String] = []
+        func isHandle(_ s: String) -> Bool {
+            guard s.hasPrefix("Parameter ") else { return false }
+            let digits = s.dropFirst("Parameter ".count)
+            return !digits.isEmpty && digits.allSatisfy(\.isNumber)
+        }
+        func walk(_ value: JSON) {
+            switch value {
+            case .string(let s): if isHandle(s), !found.contains(s) { found.append(s) }
+            case .array(let items): items.forEach(walk)
+            case .object(let object): object.members.forEach { walk($0.value) }
+            default: break
+            }
+        }
+        documents.forEach(walk)
+        return found
+    }
+
+    /// The type name an entry uses (a built-in widget, or the key of a shared definition).
+    static func typeName(of entry: JSON) -> String? { entry["componentData"]?["type"]?.stringValue }
+
+    /// Shared definitions needed by `entries`, including definitions used by those definitions.
+    /// Returned as (key, value) in discovery order.
+    static func referencedDefinitions(of entries: [JSON], in all: [String: JSON], builtIn: Set<String>) -> [(key: String, value: JSON)] {
+        var result: [(key: String, value: JSON)] = []
+        var seen = Set<String>()
+        func visit(_ list: [JSON]) {
+            for entry in list {
+                guard let type = typeName(of: entry), !builtIn.contains(type), !seen.contains(type), let definition = all[type] else { continue }
+                seen.insert(type)
+                result.append((type, definition))
+                visit(definition["componentsData"]?.arrayValue ?? [])
+            }
+        }
+        visit(entries)
+        return result
+    }
+
+    /// Replace string values that match a key in `table`, everywhere in the tree.
+    /// Matches are exact, and all replacements happen in a single pass, so a
+    /// table like [3→4, 4→5] cannot cascade.
+    static func rewrite(_ json: JSON, using table: [String: String]) -> JSON {
+        switch json {
+        case .string(let s): return table[s].map(JSON.string) ?? json
+        case .array(let items): return .array(items.map { rewrite($0, using: table) })
+        case .object(let object):
+            return .object(JSONObject(object.members.map {
+                JSONObject.Member(key: $0.key, value: rewrite($0.value, using: table))
+            }))
+        default: return json
+        }
+    }
+
+    static func boundsRect(of entry: JSON) -> CGRect? {
+        entry["bounds"]?["bounds"]?.stringValue.flatMap(RectString.parse)
+    }
+
+    /// Writes fixed bounds. Proportional entries become absolute, so a saved component
+    /// keeps its size wherever it is dropped.
+    static func setBounds(_ rect: CGRect, on entry: inout JSON) {
+        entry.setValue(.string("Absolute"), at: [.key("bounds"), .key("boundsType")])
+        entry.setValue(.string(RectString.format(rect)), at: [.key("bounds"), .key("bounds")])
+    }
+}
+
+// MARK: - Store
+
+@Observable
+final class ComponentStore {
+
+    private(set) var components: [SavedComponent] = []
+    let root: URL
+
+    init(root: URL? = nil) {
+        let base = root ?? AppSupport.directory.appending(path: "Components", directoryHint: .isDirectory)
+        self.root = base
+        reload()
+    }
+
+    func reload() {
+        let fm = FileManager.default
+        let folders = (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
+        components = folders.compactMap { Self.load(folder: $0) }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private static func load(folder: URL) -> SavedComponent? {
+        guard let data = try? Data(contentsOf: folder.appending(path: "component.json")),
+              let json = try? JSONParser.parse(data) else { return nil }
+        return SavedComponent(
+            id: folder.lastPathComponent,
+            name: json["name"]?.stringValue ?? folder.lastPathComponent,
+            source: json["source"]?.stringValue ?? "",
+            size: CGSize(width: json["width"]?.doubleValue ?? 0, height: json["height"]?.doubleValue ?? 0),
+            folder: folder)
+    }
+
+    // MARK: Save
+
+    /// Capture widgets from a skin. Works on read-only skins too, which is how
+    /// widgets are imported from shipped plugins: open the plugin, select, save.
+    @discardableResult
+    func save(name: String, from skin: SkinDocument, nodes: [SceneNode]) throws -> SavedComponent {
+        // Top-level widgets travel with the shared definitions they use. When only widgets inside a
+        // shared component are selected (for example its knob), those are saved on their own, as
+        // they look on screen, and read one parameter of their own.
+        let topLevel = nodes.filter { $0.depth == 0 }
+        let inner = nodes.filter { $0.depth > 0 && !$0.isContainer && $0.boundsKind == "Absolute" }
+        let usable = topLevel.isEmpty ? inner : topLevel
+        let liftedFromDefinition = topLevel.isEmpty
+        guard !usable.isEmpty else { throw ComponentStoreError.nothingToSave }
+
+        let origin = CGPoint(x: usable.map(\.rect.minX).min() ?? 0, y: usable.map(\.rect.minY).min() ?? 0)
+        let union = usable.dropFirst().reduce(usable[0].rect) { $0.union($1.rect) }
+
+        // Entries in paint order, positions relative to the group's top-left.
+        var entries: [JSON] = []
+        for node in usable.sorted(by: { Self.listIndex($0) < Self.listIndex($1) }) {
+            guard var entry = skin.tui.value(at: node.path) else { continue }
+            ComponentCapture.setBounds(node.rect.offsetBy(dx: -origin.x, dy: -origin.y), on: &entry)
+            if liftedFromDefinition, entry["componentData"]?["data"]?["handleName"]?.stringValue == "Data" {
+                // Inside the definition the widget reads the component's Data handle; on its own it
+                // needs a parameter. Using "Parameter 0" as the placeholder, rebound when inserted.
+                let pair = JSON.object(JSONObject(pairs: [("key", .string("Data")), ("value", .string("Parameter 0"))]))
+                entry.setValue(.object(JSONObject(pairs: [("version", .int(1)), ("map", .array([pair]))])),
+                               at: [.key("handle remapping")])
+            }
+            entries.append(entry)
+        }
+
+        // Copy the artwork and point the entries at the copies.
+        let id = UUID().uuidString.lowercased()
+        let folder = root.appending(path: id, directoryHint: .isDirectory)
+        let assets = folder.appending(path: "assets", directoryHint: .isDirectory)
+        let fm = FileManager.default
+        try fm.createDirectory(at: assets, withIntermediateDirectories: true)
+
+        // Shared definitions the widgets use (custom components inside the skin), transitively.
+        let allDefinitions = skin.tui["pageData"].map(SkinScene.localDefinitions) ?? [:]
+        var definitions = ComponentCapture.referencedDefinitions(
+            of: entries, in: allDefinitions.mapValues(\.value), builtIn: SkinScene.builtInTypes)
+
+        var table: [String: String] = [:]
+        let imageSources = entries.flatMap { ComponentCapture.imagePaths(in: $0) }
+            + definitions.flatMap { ComponentCapture.imagePaths(in: $0.value) }
+        for (i, path) in imageSources.enumerated() where table[path] == nil {
+            guard let source = skin.imageURL(path), fm.fileExists(atPath: source.path) else { continue }
+            let flat = "\(i)-\(source.lastPathComponent)"
+            try fm.copyItem(at: source, to: assets.appending(path: flat))
+            table[path] = "assets/\(flat)"
+        }
+        entries = entries.map { ComponentCapture.rewrite($0, using: table) }
+        definitions = definitions.map { (key: $0.key, value: ComponentCapture.rewrite($0.value, using: table)) }
+
+        // Full choice names for radio groups live in the page's replacementStrings.
+        let handles = ComponentCapture.parameterHandles(in: entries + definitions.map(\.value))
+        let strings = (skin.tui.value(at: [.key("pageData"), .key("replacementStrings")])?.arrayValue ?? [])
+            .filter { handles.contains($0["key"]?.stringValue ?? "") }
+
+        let document = JSON.object(JSONObject(pairs: [
+            ("version", .int(1)), ("name", .string(name)),
+            ("source", .string(skin.folder.deletingLastPathComponent().lastPathComponent)),
+            ("width", .double(union.width)), ("height", .double(union.height)),
+            ("parameters", .array(handles.map { .string($0) })),
+            ("replacementStrings", .array(strings)),
+            ("definitions", .array(definitions.map {
+                .object(JSONObject(pairs: [("key", .string($0.key)), ("value", $0.value)]))
+            })),
+            ("entries", .array(entries))
+        ]))
+        try Data(JSONWriter.string(document, trailingNewline: true).utf8).write(to: folder.appending(path: "component.json"), options: .atomic)
+        reload()
+        guard let saved = components.first(where: { $0.id == id }) else { throw ComponentStoreError.damaged }
+        return saved
+    }
+
+    private static func listIndex(_ node: SceneNode) -> Int {
+        if case .index(let i)? = node.path.last { return i }
+        return 0
+    }
+
+    // MARK: Rename / delete
+
+    func rename(_ component: SavedComponent, to name: String) {
+        let url = component.folder.appending(path: "component.json")
+        guard let data = try? Data(contentsOf: url), var json = try? JSONParser.parse(data) else { return }
+        _ = json.setValue(.string(name), at: [.key("name")])
+        try? Data(JSONWriter.string(json, trailingNewline: true).utf8).write(to: url, options: .atomic)
+        reload()
+    }
+
+    func delete(_ component: SavedComponent) {
+        try? FileManager.default.removeItem(at: component.folder)
+        reload()
+    }
+
+    // MARK: Insert
+
+    /// Build insertable entries for `skin` with `origin` as the group's top-left.
+    /// `bindFirstTo` points the component's first parameter at an existing one (used when swapping),
+    /// instead of the next free parameter. `bindTo` does the same for several, in order: the old widget's
+    /// parameters, so a swap keeps every binding and not just the first.
+    func instantiate(_ component: SavedComponent, at origin: CGPoint, in skin: SkinDocument,
+                     bindFirstTo first: Int? = nil, bindTo existing: [Int] = []) throws -> GeneratedComponent {
+        let url = component.folder.appending(path: "component.json")
+        guard let data = try? Data(contentsOf: url), let json = try? JSONParser.parse(data),
+              let stored = json["entries"]?.arrayValue else { throw ComponentStoreError.damaged }
+        let fm = FileManager.default
+
+        // Artwork → studio/mine/<id>/…
+        var table: [String: String] = [:]
+        var assets: [String: Data] = [:]
+        let assetsFolder = component.folder.appending(path: "assets", directoryHint: .isDirectory)
+        for name in (try? fm.contentsOfDirectory(atPath: assetsFolder.path)) ?? [] where !name.hasPrefix(".") {
+            let target = "studio/mine/\(component.id.prefix(8))/\(name)"
+            assets[target] = try Data(contentsOf: assetsFolder.appending(path: name))
+            table["assets/\(name)"] = target
+        }
+
+        // Parameters → the next free ones.
+        let oldHandles = (json["parameters"]?.arrayValue ?? []).compactMap(\.stringValue)
+        var fresh = skin.freeParameters(count: oldHandles.count)
+        let wanted = existing.isEmpty ? (first.map { [$0] } ?? []) : existing
+        for (i, index) in wanted.enumerated() where fresh.indices.contains(i) { fresh[i] = index }
+        for (old, index) in zip(oldHandles, fresh) { table[old] = "Parameter \(index)" }
+
+        // Shared definitions: reuse identical ones, add missing ones, and rename a definition
+        // whose name is taken by a different one so existing widgets are never changed.
+        let storedDefinitions = (json["definitions"]?.arrayValue ?? []).compactMap { pair -> (key: String, value: JSON)? in
+            guard let key = pair["key"]?.stringValue, let value = pair["value"] else { return nil }
+            return (key, ComponentCapture.rewrite(value, using: table))
+        }
+        let existingDefinitions = skin.tui["pageData"].map(SkinScene.localDefinitions)?.mapValues(\.value) ?? [:]
+        var finalDefinitions: [String: JSON] = existingDefinitions
+        var renames: [String: String] = [:]
+        var additions: [(key: String, value: JSON)] = []
+        for (key, value) in storedDefinitions {
+            var name = key
+            var attempt = 0
+            while let taken = finalDefinitions[name], taken != value {
+                attempt += 1
+                name = attempt == 1 ? "\(key) ·\(component.id.prefix(4))" : "\(key) ·\(component.id.prefix(4)) \(attempt)"
+            }
+            if finalDefinitions[name] == nil {
+                finalDefinitions[name] = value
+                additions.append((name, value))
+            }
+            if name != key { renames[key] = name }
+        }
+
+        var entries = stored.map { ComponentCapture.rewrite(ComponentCapture.rewrite($0, using: table), using: renames) }
+        let definitionPairs: [JSON] = additions.map { addition in
+            .object(JSONObject(pairs: [
+                ("key", .string(addition.key)),
+                ("value", ComponentCapture.rewrite(addition.value, using: renames))
+            ]))
+        }
+        for i in entries.indices {
+            // Components saved before the fix carry the handle "Invalid" on the control, which hides it.
+            if SkinDocument.isStudioControl(entries[i]["componentData"]?["type"]?.stringValue ?? ""),
+               entries[i]["componentData"]?["data"]?["handleName"]?.stringValue == "Invalid" {
+                entries[i].setValue(.string("Data"), at: [.key("componentData"), .key("data"), .key("handleName")])
+            }
+            if let rect = ComponentCapture.boundsRect(of: entries[i]) {
+                ComponentCapture.setBounds(rect.offsetBy(dx: origin.x, dy: origin.y), on: &entries[i])
+            }
+        }
+        let strings = (json["replacementStrings"]?.arrayValue ?? []).map { ComponentCapture.rewrite($0, using: table) }
+        return GeneratedComponent(
+            assets: assets, entries: entries, replacementStrings: strings, definitions: definitionPairs,
+            bounds: CGRect(origin: origin, size: component.size))
+    }
+
+    // MARK: Thumbnail
+
+    /// A small picture of the saved group, drawn from its artwork.
+    func thumbnail(for component: SavedComponent, maxSize: CGSize = CGSize(width: 220, height: 140)) -> CGImage? {
+        guard let data = try? Data(contentsOf: component.folder.appending(path: "component.json")),
+              let json = try? JSONParser.parse(data), let entries = json["entries"]?.arrayValue,
+              component.size.width > 0, component.size.height > 0 else { return nil }
+        let scale = min(maxSize.width / component.size.width, maxSize.height / component.size.height, 1)
+        let width = max(1, Int(component.size.width * scale)), height = max(1, Int(component.size.height * scale))
+
+        var definitions: [String: JSON] = [:]
+        for pair in json["definitions"]?.arrayValue ?? [] {
+            if let key = pair["key"]?.stringValue, let value = pair["value"] { definitions[key] = value }
+        }
+
+        return AssetRenderer.render(width: width, height: height) { ctx in
+            // Entries are drawn in top-left coordinates; flip once for Core Graphics.
+            ctx.translateBy(x: 0, y: CGFloat(height))
+            ctx.scaleBy(x: scale, y: -scale)
+            for entry in entries {
+                Self.draw(entry, in: ComponentCapture.boundsRect(of: entry), folder: component.folder,
+                          definitions: definitions, ctx: ctx, depth: 0)
+            }
+        }
+    }
+
+    /// Draw an entry's artwork; containers draw the entries of their shared definition inside their box.
+    private static func draw(_ entry: JSON, in rect: CGRect?, folder: URL, definitions: [String: JSON],
+                             ctx: CGContext, depth: Int) {
+        guard let rect else { return }
+        if let type = ComponentCapture.typeName(of: entry), let definition = definitions[type], depth < 4 {
+            for child in definition["componentsData"]?.arrayValue ?? [] {
+                guard var local = ComponentCapture.boundsRect(of: child) else { continue }
+                if child["bounds"]?["boundsType"]?.stringValue == "Proportional" {
+                    local = CGRect(x: local.minX * rect.width, y: local.minY * rect.height,
+                                   width: local.width * rect.width, height: local.height * rect.height)
+                }
+                draw(child, in: local.offsetBy(dx: rect.minX, dy: rect.minY), folder: folder,
+                     definitions: definitions, ctx: ctx, depth: depth + 1)
+            }
+            return
+        }
+        if let image = primaryImage(of: entry, in: folder) {
+            // The context is flipped, so draw the image upright inside the box.
+            ctx.saveGState()
+            ctx.translateBy(x: rect.minX, y: rect.maxY)
+            ctx.scaleBy(x: 1, y: -1)
+            ctx.draw(image, in: CGRect(x: 0, y: 0, width: rect.width, height: rect.height))
+            ctx.restoreGState()
+        } else {
+            ctx.setStrokeColor(CGColor(gray: 0.5, alpha: 0.6))
+            ctx.stroke(rect.insetBy(dx: 0.5, dy: 0.5))
+        }
+    }
+
+    /// The picture that best represents an entry: a film-strip frame, the "on" state, or the plain image.
+    private static func primaryImage(of entry: JSON, in folder: URL) -> CGImage? {
+        guard let data = entry["componentData"]?["data"] else { return nil }
+        for key in ["filmStrip", "image", "onImage", "thumbImage"] {
+            guard let path = data[key]?.stringValue, !path.isEmpty,
+                  let source = CGImageSourceCreateWithURL(folder.appending(path: path) as CFURL, nil),
+                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { continue }
+            if key == "filmStrip", let frames = data["numFrames"]?.intValue, frames > 1 {
+                let h = image.height / frames
+                return image.cropping(to: CGRect(x: 0, y: Int(Double(frames - 1) * 0.6) * h, width: image.width, height: h))
+            }
+            return image
+        }
+        return nil
+    }
+}

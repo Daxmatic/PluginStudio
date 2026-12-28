@@ -1,0 +1,51 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+
+# Xcode: per-user state, build output and test results
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+*.xcresult
+*.profraw
+*.profdata
+*.ipa
+*.dSYM
+*.dSYM.zip
+*.xcarchive
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Python (helper scripts)
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Secrets and signing material: never commit these
+.env
+.env.*
+*.p8
+*.p12
+*.cer
+*.pem
+*.key
+*.mobileprovision
+*.provisionprofile
+AuthKey_*.p8
+notarytool*.json
+secrets/
+
+# Editors and agents
+.vscode/
+.idea/
+*.swp
+.claude/settings.local.json

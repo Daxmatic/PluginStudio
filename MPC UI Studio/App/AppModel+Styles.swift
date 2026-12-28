@@ -1,0 +1,71 @@
+//
+//  AppModel+Styles.swift
+//  MPC UI Studio
+//
+//  Apply a style to the page on screen, or to every page.
+//
+
+import Foundation
+
+extension AppModel {
+
+    enum StyleScope { case page, allPages }
+
+    /// A project whose UI is still generated from ui.json has only a read-only preview. Copy it into
+    /// skins/ first (the same step as "Customize as skin"), then apply on the page that was on screen.
+    func customizeAndApplyStyle(_ style: LibraryStyle, scope: StyleScope) {
+        let page = skin?.currentTabIndex ?? 0
+        customizeGeneratedUI()
+        guard let skin, skin.isEditable else { return }
+        if skin.tabs.indices.contains(page) { skin.currentTabIndex = page }
+        applyStyle(style, scope: scope)
+    }
+
+    /// Every style gets its own Combobox widget in My Components ("<Style> - Combobox"), drawn from the style's colours.
+    /// The other widgets come from the style export; this one is generated, so it is made here when missing.
+    func ensureStyleComboboxes() {
+        // Style comboboxes saved before the handle fix carry "Invalid": make them again once.
+        let key = "styleComboboxesV2"
+        if !UserDefaults.standard.bool(forKey: key) {
+            for old in components.components where old.name.hasSuffix(" - \(StyleKind.combobox.label)") { components.delete(old) }
+            UserDefaults.standard.set(true, forKey: key)
+        }
+        for style in styles.styles { ensureStyleCombobox(style) }
+    }
+
+    func ensureStyleCombobox(_ style: LibraryStyle) {
+        let name = "\(style.title) - \(StyleKind.combobox.label)"
+        guard !components.components.contains(where: { $0.name == name }),
+              let item = ComponentLibrary.items.first(where: { $0.id == "combobox-slider" }) else { return }
+        var options = LibraryOptions()
+        options.parameter = 1
+        guard let made = item.make(Theme.from(style), options) else { return }
+        let temp = FileManager.default.temporaryDirectory.appending(path: "mpcstudio-style-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: temp) }
+        let doc = SkinDocument.blank(in: temp)
+        do {
+            try AssetWriter.write(made.assets, into: doc.folder)
+            doc.addComponent(made)
+            doc.selection = Set((doc.currentTab?.nodes ?? []).filter { $0.depth == 0 }.map(\.id))
+            _ = try components.save(name: name, from: doc, nodes: doc.selectedNodes)
+        } catch {
+            // Applying the style reports the widget as missing.
+        }
+    }
+
+    func applyStyle(_ style: LibraryStyle, scope: StyleScope) {
+        guard let skin else { return }
+        ensureStyleCombobox(style)
+        let tabs = scope == .page ? [skin.currentTabIndex] : Array(skin.tabs.indices)
+        do {
+            let report = try StyleApplier.apply(style, toTabs: tabs, in: skin, components: components, library: styles)
+            images.invalidate()
+            statusMessage = "\(style.title): \(report.summary)"
+            if !report.missing.isEmpty {
+                lastError = "Some \(style.title) widgets are not in My Components (\(report.missing.joined(separator: ", "))). Run tools/export_library.py --install."
+            }
+        } catch {
+            lastError = error.localizedDescription
+        }
+    }
+}

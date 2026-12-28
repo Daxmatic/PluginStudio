@@ -1,0 +1,206 @@
+//
+//  SkinLinter.swift
+//  MPC UI Studio
+//
+//  Design checks that run live while you edit: the SDK's touch-size, text-size
+//  and contrast rules (docs/ui-design.md), geometry limits, and the studio's
+//  own rule that radio-button captions are at most three characters.
+//
+
+import CoreGraphics
+import Foundation
+
+struct LintIssue: Identifiable {
+    enum Severity: Int, Comparable {
+        case info, warning, error
+        static func < (l: Severity, r: Severity) -> Bool { l.rawValue < r.rawValue }
+    }
+
+    let id = UUID()
+    let severity: Severity
+    let message: String
+    let fix: String?
+    /// Node to select when the issue is clicked.
+    let nodeID: String?
+}
+
+enum SkinLinter {
+    /// Widgets the SDK documents as "less tested" in the firmware (docs/ui-reference.md section 6),
+    /// plus the Envelope, whose key set is subtle. Checked widgets never fail like this; one of these
+    /// that the MPC cannot read makes it reject the whole TUI.json, so every page stays black and
+    /// nothing responds.
+    static let unconfirmedWidgets: Set<String> = [
+        "Envelope", "EnvelopeOverlay", "XYPad", "Meter", "Plotter", "HaloDisplay", "Indicator", "Path",
+        "ComboBox", "Separator", "NumericOverlay", "TextEditOverlay"
+    ]
+
+    static let minTouch: CGFloat = 48
+    static let minTextHeight: Double = 22
+
+    /// Desktop text is read on a monitor: 12 pt, which is 16 px on screen (docs/desktop-gui.md §2).
+    static let minDesktopTextPixels: Double = 16
+
+    static func lint(tab: SkinTab, folder: URL, file: SkinFileKind = .touch, stage: StageReadability = .standard,
+                     params: ParameterTable = ParameterTable()) -> [LintIssue] {
+        var issues: [LintIssue] = []
+        let leaves = tab.nodes.filter { !$0.isContainer }
+        let page = argb(tab.backgroundColour)
+        let desktop = file.isDesktop
+        let area = tab.canvas
+
+        for node in leaves {
+            let r = node.rect
+            // Touch size rules only apply to the MPC's screen; the mouse needs no 48 px targets.
+            let isTouch = !desktop && ["Knob", "Slider", "Button"].contains(node.type)
+
+            if isTouch, node.whenVisible != "WhenFocussed", min(r.width, r.height) < minTouch {
+                issues.append(LintIssue(
+                    severity: .warning,
+                    message: "“\(node.name)” is \(Int(r.width)) × \(Int(r.height)) px; touch controls need at least \(Int(minTouch)) px (64 preferred).",
+                    fix: "Enlarge it, or leave an 8 px gap around a larger hit area.", nodeID: node.id))
+            }
+
+            if node.type == "Label", let height = node.data["textStyle"]?["font"]?["height"]?.doubleValue {
+                if desktop {
+                    // Design pixels × the window scale = pixels on screen.
+                    let onScreen = height * tab.scale
+                    if onScreen < minDesktopTextPixels {
+                        let needed = Int((minDesktopTextPixels / tab.scale).rounded(.up))
+                        issues.append(LintIssue(
+                            severity: .warning,
+                            message: "“\(node.name)” text is \(Int(onScreen)) px on screen; desktop text should be at least \(Int(minDesktopTextPixels)) px (12 pt).",
+                            fix: "Raise the font height to \(needed) or more at scale \(tab.scale.formatted()).", nodeID: node.id))
+                    }
+                } else if height < stage.minTextPixels {
+                    let belowSDK = height < minTextHeight
+                    issues.append(LintIssue(
+                        severity: .warning,
+                        message: belowSDK
+                            ? "“\(node.name)” text is \(Int(height)) px; the SDK asks for at least \(Int(minTextHeight)) px, and your stage minimum is \(Int(stage.minTextPixels)) px."
+                            : "“\(node.name)” text is \(Int(height)) px; below your stage minimum of \(Int(stage.minTextPixels)) px, hard to read from a distance.",
+                        fix: "Raise the font height to \(Int(stage.minTextPixels)) or more (Fix stage readability does it for you).", nodeID: node.id))
+                }
+            }
+
+            if node.type == "Label", let page, let text = argb(node.data["textStyle"]?["colour"]?.stringValue), text.a > 0.01 {
+                let ratio = RGBA.contrast(text, page)
+                // Desktop text only needs the standard 4.5:1; the touch screen is read on stage.
+                let required = desktop ? 4.5 : max(4.5, stage.minContrast)
+                if ratio < required {
+                    issues.append(LintIssue(
+                        severity: .warning,
+                        message: String(format: "“%@” has %.1f:1 contrast against the page; %@ needs %.1f:1.", node.name, ratio,
+                                        desktop ? "text" : "stage text", required),
+                        fix: "Use a lighter or darker text colour.", nodeID: node.id))
+                }
+            }
+
+            if r.minX < 0 || r.minY < 0 || r.maxX > area.maxX || r.maxY > area.maxY, node.depth == 0, node.type != "Image" {
+                issues.append(LintIssue(severity: .warning,
+                                        message: "“\(node.name)” extends past the \(Int(area.width)) × \(Int(area.height)) \(desktop ? "layout" : "tab").",
+                                        fix: desktop ? "Move it inside the layout, or raise initialSize." : "Move it inside the tab area.", nodeID: node.id))
+            }
+
+            if unconfirmedWidgets.contains(node.type) {
+                issues.append(LintIssue(
+                    severity: .warning,
+                    message: "“\(node.name)” is a \(node.type), which the SDK lists as less tested. If the MPC cannot read it, it rejects the whole TUI.json: every page stays black and nothing responds.",
+                    fix: "Remove it (Checks panel, Remove unconfirmed widgets) or install and test this page first.", nodeID: node.id))
+            }
+
+            // Bounds: a widget with no area draws and reacts to nothing, and an image wholly off the
+            // tab can never be seen.
+            if r.width < 1 || r.height < 1 {
+                issues.append(LintIssue(severity: .error, message: "“\(node.name)” has no size (\(Int(r.width)) × \(Int(r.height)) px).",
+                                        fix: "Give it a width and height of at least 1 px (Fix all does it).", nodeID: node.id))
+            } else if node.depth == 0, node.type == "Image", !r.intersects(area) {
+                issues.append(LintIssue(severity: .warning, message: "Image “\(node.name)” is completely outside the \(Int(area.width)) × \(Int(area.height)) area, so it is never seen.",
+                                        fix: "Move it onto the tab (Fix all does it).", nodeID: node.id))
+            }
+
+            // A binding to a parameter the plugin does not have controls nothing (out of range).
+            if !params.isEmpty, let handle = node.handle, let index = ParameterTable.parameterIndex(of: handle),
+               params.parameter(at: index) == nil {
+                issues.append(LintIssue(severity: .error,
+                                        message: "“\(node.name)” is bound to Parameter \(index), but the plugin only has \(params.parameters.count) parameters.",
+                                        fix: "Bind it to an existing parameter in the inspector.", nodeID: node.id))
+            }
+
+            if isTouch, node.depth == 0, r.maxX > MPCScreen.qlinkSidebarX, r.minX < MPCScreen.qlinkSidebarX + 100 {
+                issues.append(LintIssue(severity: .info,
+                                        message: "“\(node.name)” overlaps the area the hardware Q-Link sidebar can cover (x ≥ \(Int(MPCScreen.qlinkSidebarX))).",
+                                        fix: "Keep key controls to the left, or define qlinkBoundsData.", nodeID: node.id))
+            }
+        }
+
+        issues += radioIssues(leaves)
+        issues += missingImages(leaves, folder: folder)
+        return issues.sorted { $0.severity > $1.severity }
+    }
+
+    // MARK: Radio rule
+
+    /// Radio groups are Buttons with numButtonsInGroup > 1.  Their captions are drawn
+    /// into the button images or laid over them as Labels; either way each caption
+    /// must be at most three characters, and a caption placed over a button blocks taps.
+    private static func radioIssues(_ nodes: [SceneNode]) -> [LintIssue] {
+        let radios = nodes.filter { $0.type == "Button" && ($0.data["numButtonsInGroup"]?.intValue ?? 1) > 1 }
+        guard !radios.isEmpty else { return [] }
+        var issues: [LintIssue] = []
+
+        for label in nodes where label.type == "Label" && label.data["type"]?.stringValue == "Text" {
+            guard let over = radios.first(where: { $0.rect.intersects(label.rect) && indexOf(label, in: nodes) > indexOf($0, in: nodes) }) else { continue }
+            let text = label.data["text"]?.stringValue ?? ""
+            if RadioLabelRule.displayLength(text) > RadioLabelRule.maxLength {
+                let short = RadioLabelRule.abbreviate(text)
+                issues.append(LintIssue(
+                    severity: .error,
+                    message: "Radio caption “\(text)” is \(text.count) characters; radio buttons allow at most \(RadioLabelRule.maxLength).",
+                    fix: short.map { "Shorten it to “\($0)”." } ?? "No clear 3-character form exists — use a knob with a menu overlay instead.",
+                    nodeID: label.id))
+            }
+            issues.append(LintIssue(
+                severity: .warning,
+                message: "“\(label.name)” sits over the radio button “\(over.name)” and makes part of it dead to touch.",
+                fix: "Move the caption before the button, or draw it into the button images.", nodeID: label.id))
+        }
+        return issues
+    }
+
+    /// Radio captions longer than the three-character rule that have a clear short form.
+    static func radioCaptionFixes(_ nodes: [SceneNode]) -> [(node: SceneNode, text: String)] {
+        let radios = nodes.filter { $0.type == "Button" && ($0.data["numButtonsInGroup"]?.intValue ?? 1) > 1 }
+        guard !radios.isEmpty else { return [] }
+        return nodes.compactMap { label in
+            guard label.type == "Label", label.data["type"]?.stringValue == "Text",
+                  radios.contains(where: { $0.rect.intersects(label.rect) && indexOf(label, in: nodes) > indexOf($0, in: nodes) }),
+                  let text = label.data["text"]?.stringValue, RadioLabelRule.displayLength(text) > RadioLabelRule.maxLength,
+                  let short = RadioLabelRule.abbreviate(text) else { return nil }
+            return (label, short)
+        }
+    }
+
+    private static func indexOf(_ node: SceneNode, in nodes: [SceneNode]) -> Int { nodes.firstIndex(where: { $0.id == node.id }) ?? 0 }
+
+    /// An image path that does not resolve draws nothing on the MPC, with no error.
+    private static func missingImages(_ nodes: [SceneNode], folder: URL) -> [LintIssue] {
+        let keys = ["filmStrip", "onImage", "offImage", "thumbImage", "revealedImage", "foregroundImage", "backgroundImage", "image"]
+        var issues: [LintIssue] = []
+        for node in nodes {
+            for key in keys {
+                guard let path = node.data[key]?.stringValue, !path.isEmpty else { continue }
+                if !FileManager.default.fileExists(atPath: folder.appending(path: path).path) {
+                    issues.append(LintIssue(severity: .error, message: "“\(node.name)” points at \(path), which does not exist.",
+                                            fix: "Pick an existing image or restore the file.", nodeID: node.id))
+                }
+            }
+        }
+        return issues
+    }
+
+    private static func argb(_ hex: String?) -> RGBA? {
+        guard let hex, hex.count == 8, let v = UInt32(hex, radix: 16) else { return nil }
+        return RGBA(r: Double((v >> 16) & 0xFF) / 255, g: Double((v >> 8) & 0xFF) / 255, b: Double(v & 0xFF) / 255,
+                    a: Double((v >> 24) & 0xFF) / 255)
+    }
+}

@@ -1,0 +1,218 @@
+//
+//  CanvasView.swift
+//  MPC UI Studio
+//
+//  The editing surface: select, drag, resize, nudge, delete and duplicate
+//  controls on a 1280 × 628 tab, with library items droppable from the panel.
+//
+
+import AppKit
+import SwiftUI
+
+struct CanvasView: View {
+    @Environment(AppModel.self) private var model
+    let skin: SkinDocument
+    let zoom: CGFloat
+    let showQLinkBounds: Bool
+    let showSidebarZone: Bool
+    /// Non-nil while Play mode is on: the canvas operates controls instead of editing.
+    var play: PlayState? = nil
+
+    private struct PlayDrag {
+        let node: SceneNode
+        let parameter: Int
+        let start: Double
+        /// Set for a double-click that opened an overlay: the rest of the drag does nothing.
+        var inert = false
+    }
+
+    private enum DragMode {
+        case move(applied: CGSize)
+        case resize(CanvasRenderer.Handle, original: CGRect, id: String)
+        case none
+    }
+
+    @State private var dragMode: DragMode?
+    @State private var playDrag: PlayDrag?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        // Reading these makes the canvas redraw on every document change.
+        let revision = skin.revision
+        let selection = skin.selection
+        let tab = skin.currentTab
+        let playRevision = play?.revision ?? 0
+
+        ScrollView([.horizontal, .vertical]) {
+            ZStack {
+                if let tab {
+                    Canvas { ctx, _ in
+                        _ = (revision, selection, playRevision)
+                        var ctx = ctx
+                        ctx.scaleBy(x: zoom, y: zoom)
+                        CanvasRenderer.draw(
+                            .init(skin: skin, images: model.images, tab: tab, zoom: zoom,
+                                  showQLinkBounds: showQLinkBounds, showSidebarZone: showSidebarZone, play: play),
+                            in: &ctx)
+                    }
+                    .frame(width: tab.canvas.width * zoom, height: tab.canvas.height * zoom)
+                    .clipShape(RoundedRectangle(cornerRadius: 4))
+                    .shadow(color: .black.opacity(0.35), radius: 14, y: 6)
+                    .gesture(dragGesture)
+                    .overlay {
+                        if let play, let open = play.overlay {
+                            PlayOverlayView(overlay: open, play: play, params: skin.params,
+                                            size: CGSize(width: tab.canvas.width * zoom, height: tab.canvas.height * zoom))
+                        }
+                    }
+                    .dropDestination(for: String.self) { ids, location in
+                        drop(ids: ids, at: location)
+                    }
+                }
+            }
+            .padding(40)
+            .frame(minWidth: 0, minHeight: 0)
+        }
+        .background(Color(nsColor: .underPageBackgroundColor))
+        .focusable()
+        .focused($focused)
+        .focusEffectDisabled()
+        .onKeyPress(phases: [.down, .repeat]) { press in handleKey(press) }
+        .onAppear { focused = true }
+    }
+
+    // MARK: Gestures
+
+    // MARK: Play mode
+
+    /// Topmost control (knob, slider or button) under a point.
+    private func playTarget(at point: CGPoint) -> SceneNode? {
+        skin.currentTab?.nodes.last {
+            !$0.isContainer && ["Knob", "Slider", "Button"].contains($0.type) && $0.rect.contains(point)
+        }
+    }
+
+    private func playChanged(_ value: DragGesture.Value, play: PlayState) {
+        let point = CGPoint(x: value.location.x / zoom, y: value.location.y / zoom)
+        if playDrag == nil {
+            let start = CGPoint(x: value.startLocation.x / zoom, y: value.startLocation.y / zoom)
+            // Double-click on a control that opens an overlay (knob or menu).
+            if (NSApp.currentEvent?.clickCount ?? 1) >= 2, let tab = skin.currentTab, let hit = skin.hitTest(start),
+               let index = PlayState.parameterIndex(of: hit, in: tab.nodes),
+               let kind = PlayState.overlayKind(of: hit, in: tab.nodes, tui: skin.tui) {
+                play.overlay = PlayOverlay(kind: kind, parameter: index)
+                playDrag = PlayDrag(node: hit, parameter: index, start: 0, inert: true)
+                return
+            }
+            guard let node = playTarget(at: start),
+                  let index = PlayState.parameterIndex(of: node, in: skin.currentTab?.nodes ?? []) else { return }
+            let current = play.value(for: index, params: skin.params)
+            playDrag = PlayDrag(node: node, parameter: index, start: current)
+            if node.type == "Button" {
+                let group = node.data["numButtonsInGroup"]?.intValue ?? 1
+                let id = node.data["buttonId"]?.intValue ?? 0
+                play.set(PlayState.pressed(buttonId: id, group: group, current: current), for: index)
+                return
+            }
+            if node.type == "Slider" {
+                play.set(PlayState.sliderValue(point: start, in: node.rect, vertical: node.data["direction"]?.stringValue == "Vertical"), for: index)
+                return
+            }
+        }
+        guard let drag = playDrag, !drag.inert else { return }
+        switch drag.node.type {
+        case "Knob":
+            play.set(PlayState.dragged(from: drag.start, dy: value.translation.height / zoom,
+                                       fine: NSEvent.modifierFlags.contains(.shift)), for: drag.parameter)
+        case "Slider":
+            play.set(PlayState.sliderValue(point: point, in: drag.node.rect, vertical: drag.node.data["direction"]?.stringValue == "Vertical"),
+                     for: drag.parameter)
+        default: break
+        }
+    }
+
+    private var dragGesture: some Gesture {
+        DragGesture(minimumDistance: 0)
+            .onChanged { value in
+                if let play { playChanged(value, play: play); return }
+                focused = true
+                let start = CGPoint(x: value.startLocation.x / zoom, y: value.startLocation.y / zoom)
+                if dragMode == nil { begin(at: start) }
+                let delta = CGSize(width: (value.translation.width / zoom).rounded(), height: (value.translation.height / zoom).rounded())
+                switch dragMode {
+                case .move(let applied):
+                    skin.beginGesture()
+                    let step = CGSize(width: delta.width - applied.width, height: delta.height - applied.height)
+                    if step != .zero {
+                        skin.move(ids: skin.selection, by: step)
+                        dragMode = .move(applied: delta)
+                    }
+                case .resize(let handle, let original, let id):
+                    skin.beginGesture()
+                    skin.setRect(id: id, to: handle.resized(original, by: delta))
+                default: break
+                }
+            }
+            .onEnded { _ in
+                playDrag = nil
+                skin.endGesture()
+                dragMode = nil
+            }
+    }
+
+    private func begin(at point: CGPoint) {
+        // Resize handle on the single selected node?
+        if skin.selection.count == 1, let node = skin.selectedNodes.first, skin.canMove(node),
+           let handle = CanvasRenderer.handle(at: point, in: node.rect, zoom: zoom) {
+            dragMode = .resize(handle, original: node.rect, id: node.id)
+            return
+        }
+        let extend = NSEvent.modifierFlags.contains(.shift) || NSEvent.modifierFlags.contains(.command)
+        if let hit = skin.hitTest(point) {
+            if extend {
+                if skin.selection.contains(hit.id) { skin.selection.remove(hit.id) } else { skin.selection.insert(hit.id) }
+            } else if !skin.selection.contains(hit.id) {
+                skin.selection = [hit.id]
+            }
+            dragMode = .move(applied: .zero)
+        } else {
+            if !extend { skin.selection = [] }
+            dragMode = DragMode.none
+        }
+    }
+
+    // MARK: Keyboard
+
+    private func handleKey(_ press: KeyPress) -> KeyPress.Result {
+        let step: CGFloat = press.modifiers.contains(.shift) ? 10 : 1
+        switch press.key {
+        case .leftArrow: skin.move(ids: skin.selection, by: CGSize(width: -step, height: 0))
+        case .rightArrow: skin.move(ids: skin.selection, by: CGSize(width: step, height: 0))
+        case .upArrow: skin.move(ids: skin.selection, by: CGSize(width: 0, height: -step))
+        case .downArrow: skin.move(ids: skin.selection, by: CGSize(width: 0, height: step))
+        case .delete, .deleteForward: skin.delete(ids: skin.selection)
+        case .escape: skin.selection = []
+        default:
+            if press.characters == "d", press.modifiers.contains(.command) { skin.duplicate(ids: skin.selection) }
+            else if press.characters == "a", press.modifiers.contains(.command) {
+                skin.selection = Set((skin.currentTab?.nodes ?? []).filter { $0.depth == 0 }.map(\.id))
+            } else { return .ignored }
+        }
+        return .handled
+    }
+
+    // MARK: Drop from the library
+
+    private func drop(ids: [String], at location: CGPoint) -> Bool {
+        guard let id = ids.first, let item = ComponentLibrary.items.first(where: { $0.id == id }) else { return false }
+        var options = LibraryOptions()
+        options.origin = CGPoint(x: max(0, (location.x / zoom - 48).rounded()), y: max(0, (location.y / zoom - 48).rounded()))
+        if item.bindsParameter { options.parameter = skin.nextFreeParameter() }
+        if let p = options.parameter.flatMap({ skin.params.parameter(at: $0) }), p.isChoice, item.segments != nil {
+            options.fullNames = p.choices
+            if case .fits(let labels) = RadioLabelRule.evaluate(choices: p.choices).outcome { options.captions = labels }
+        }
+        model.insert(item, options: options)
+        return true
+    }
+}
