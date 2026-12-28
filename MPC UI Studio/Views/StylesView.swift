@@ -34,6 +34,7 @@ struct StylesView: View {
                 Text("Styles").font(.headline)
                 Text("Pick a look. Every control keeps its parameter, position, visibility and captions; only the artwork and page colours change. One undo step.")
                     .font(.caption).foregroundStyle(.secondary)
+                StylePackActions(onInstalled: showResult)
 
                 if needsCustomize {
                     Label("This UI is generated from ui.json. Applying a style copies it into skins/ first (you can go back to ui.json later).",
@@ -52,9 +53,8 @@ struct StylesView: View {
                 }
 
                 if library.styles.isEmpty {
-                    ContentUnavailableView("No styles installed", systemImage: "paintpalette",
-                                           description: Text("Run tools/export_library.py --install in a project that has the style library, then reload."))
-                    Button("Reload") { library.reload(); model.components.reload() }
+                    ContentUnavailableView("No Styles Installed", systemImage: "paintpalette",
+                                           description: Text("Click Download Styles to get the free style pack, or Install from File… if you already downloaded it."))
                 } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                         ForEach(library.styles) { style in
@@ -84,6 +84,10 @@ struct StylesView: View {
         } message: { request in
             Text("The generated UI is copied into the project's skins/ folder, then \(request.style.title) is applied. Builds then use skins/ and ignore ui.json. Your original is kept, not deleted.")
         }
+    }
+
+    private func showResult(_ summary: String) {
+        result = summary
     }
 
     private func choose(_ request: Request) {
@@ -136,5 +140,12 @@ private struct StyleCard: View {
             let url = style.backgroundImage
             preview = await Task.detached(priority: .utility) { NSImage(contentsOf: url) }.value
         }
+    }
+}
+
+#Preview("Styles", traits: .fixedLayout(width: 420, height: 700)) {
+    let model = PreviewSupport.demoModel()
+    if let skin = model.skin {
+        StylesView(skin: skin).environment(model)
     }
 }

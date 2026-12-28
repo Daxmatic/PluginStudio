@@ -62,7 +62,7 @@ extension AppModel {
             images.invalidate()
             statusMessage = "\(style.title): \(report.summary)"
             if !report.missing.isEmpty {
-                lastError = "Some \(style.title) widgets are not in My Components (\(report.missing.joined(separator: ", "))). Run tools/export_library.py --install."
+                lastError = "Some \(style.title) widgets are not in My Components (\(report.missing.joined(separator: ", "))). Install the style pack again with Download Styles in Library > Styles."
             }
         } catch {
             lastError = error.localizedDescription

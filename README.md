@@ -60,7 +60,7 @@ The app comes with two built-in themes. Many more looks are in the companion rep
 
 - **Sixteen complete styles:** Rainbow Dark, Rainbow Light, Neon Tube, Analog Amber, Candy Pop, Phosphor CRT, Synthwave Sunset, Blueprint, Aurora Glass, 70s Sunburst, Circuit Board, Liquid Gloss, Walnut Mono Synth, Tweed Amp, Stompbox Enamel and Drum Machine Grey.
 - **What each style includes:** knobs (unipolar, bipolar, menu), faders, toggles, 2-, 3- and 4-way segment switches, cards and a page background, all with text of at least 30 px.
-- **Install them:** run one script, `export_library.py --install`. The styles then appear in **Library → Styles** and **My Components**; apply one to a page or to the whole plugin.
+- **Install them:** in **Library → Styles**, click **Download Styles** (or **Install from File…** with a downloaded pack zip). No Terminal needed. The styles then appear there and in **My Components**; apply one to a page or to the whole plugin.
 - **A reference plugin** (AllUIStuff) that shows every style on the MPC.
 - **Licence:** the artwork is CC BY 4.0, so you can use it in your own plugins, also commercially, with credit.
 
