@@ -219,7 +219,8 @@ struct CanvasView: View {
     private func beginFrame(at point: CGPoint) {
         let frames = skin.currentTab?.qlinkBounds ?? []
         let extend = NSEvent.modifierFlags.contains(.shift) || NSEvent.modifierFlags.contains(.command)
-        if skin.frameSelection.count == 1, let i = skin.frameSelection.first, frames.indices.contains(i),
+        let valid = skin.frameSelection.filter { frames.indices.contains($0) }
+        if valid.count == 1, let i = valid.first,
            let handle = CanvasRenderer.handle(at: point, in: frames[i], zoom: zoom) {
             dragMode = .frameResize(handle, index: i, original: frames[i], all: frames)
             return

@@ -46,6 +46,7 @@ extension SkinDocument {
             let w = min(max(12, f.width), page.width), h = min(max(12, f.height), page.height)
             return CGRect(x: min(max(0, f.minX), page.width - w), y: min(max(0, f.minY), page.height - h), width: w, height: h)
         }
+        frameSelection = frameSelection.filter { kept.indices.contains($0) }
         edit { tree in
             tree.setValue(.array(kept.map { JSON.string(RectString.format($0)) }), at: tab.tabPath + [.key("qlinkBoundsData")])
         }

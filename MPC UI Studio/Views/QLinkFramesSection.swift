@@ -95,7 +95,7 @@ struct QLinkFramesSection: View {
             TextField("", value: value, format: .number.precision(.fractionLength(0...1)))
                 .textFieldStyle(.roundedBorder).font(.caption.monospacedDigit())
                 .frame(minWidth: 46)
-            Stepper("", value: value, in: 0...1280, step: 5)
+            Stepper(title, value: value, in: 0...1280, step: 5)
                 .labelsHidden()
                 .help("Up or down by 5 px")
         }

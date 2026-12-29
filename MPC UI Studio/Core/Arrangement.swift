@@ -9,10 +9,6 @@
 import CoreGraphics
 import Foundation
 
-nonisolated enum AlignEdge: Sendable {
-    case left, centre, right, top, middle, bottom
-}
-
 nonisolated enum Arrangement {
 
     /// How far each rect must move so they share `edge` of their common outline.

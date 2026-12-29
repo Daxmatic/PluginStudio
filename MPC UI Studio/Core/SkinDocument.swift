@@ -39,7 +39,7 @@ final class SkinDocument {
     /// When false (generated output) edits are disabled and the canvas is a preview.
     var isEditable: Bool
 
-    var currentTabIndex = 0
+    var currentTabIndex = 0 { didSet { if currentTabIndex != oldValue { frameSelection = [] } } }
     var selection: Set<String> = []
     /// The Q-Link focus frame being edited on the canvas (indexes into the page's frames), while the Q-Links panel is open.
     var frameSelection: Set<Int> = []
