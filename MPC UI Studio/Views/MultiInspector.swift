@@ -52,6 +52,11 @@ struct MultiInspector: View {
                         SwapPopover(skin: skin, node: components[0], batch: components, dismiss: { showSwapAll = false })
                     }
             }
+            if components.count > 1 {
+                Button { model.matchSizes(of: nodes) } label: { Label("Match size", systemImage: "rectangle.dashed.and.paperclip") }
+                    .buttonStyle(.bordered)
+                    .help("Make the selected components the size most of them already have. Cards from a shared component are redrawn; every use of it follows")
+            }
             Text("Align").font(.caption).foregroundStyle(.secondary)
             HStack {
                 alignButton("align.horizontal.left", "Left", .left)
