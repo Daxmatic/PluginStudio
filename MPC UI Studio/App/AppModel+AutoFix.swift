@@ -29,14 +29,15 @@ nonisolated enum AutoFix {
 }
 
 struct AutoFixReport: Equatable {
-    var text = 0, contrast = 0, touchSize = 0, moved = 0, captions = 0, switches = 0, pictures = 0
-    var total: Int { text + contrast + touchSize + moved + captions + switches + pictures }
+    var text = 0, contrast = 0, touchSize = 0, moved = 0, captions = 0, switches = 0, pictures = 0, slots = 0
+    var total: Int { text + contrast + touchSize + moved + captions + switches + pictures + slots }
 
     var summary: String {
         guard total > 0 else { return "Nothing to fix: everything already matches the SDK's values" }
         let parts = [(text, "text enlarged"), (contrast, "recoloured"), (touchSize, "touch targets enlarged"),
                      (moved, "moved inside the tab"), (captions, "radio captions shortened"),
-                     (switches, "switches laid out in their slot"), (pictures, "pictures resized to their widget")]
+                     (switches, "switches laid out in their slot"), (pictures, "pictures resized to their widget"),
+                     (slots, "components brought inside their slot")]
         return "Fixed " + parts.filter { $0.0 > 0 }.map { "\($0.0) \($0.1)" }.joined(separator: ", ")
     }
 }
@@ -48,6 +49,7 @@ extension AppModel {
         guard let skin, skin.isEditable else { return AutoFixReport() }
         var report = AutoFixReport()
         let originalTab = skin.currentTabIndex
+        let mark = skin.undoMark            // fitting to slots records steps of its own; all of it is one step
         skin.beginGesture()
         for index in skin.tabs.indices {
             skin.currentTabIndex = index
@@ -59,13 +61,35 @@ extension AppModel {
                 report.contrast += stageResult.recoloured
             }
             fixGeometry(on: skin, into: &report)
+            if !skin.file.isDesktop { report.slots += fixSlots(on: skin) }
             fixRadioCaptions(on: skin, into: &report)
         }
         skin.currentTabIndex = originalTab
         if !skin.file.isDesktop { fixSharedComponents(on: skin, into: &report) }
         skin.endGesture()
+        skin.collapseUndo(since: mark)
         statusMessage = report.summary
         return report
+    }
+
+    /// Components that stick out of their slot area are brought inside it: shrunk if they are larger, and moved
+    /// only as far as needed, so a design that sits off-centre on purpose keeps its place.
+    private func fixSlots(on skin: SkinDocument) -> Int {
+        guard let tab = skin.currentTab, SlotGrid.usesGrid(groups: tab.qlinkBounds) else { return 0 }
+        var handled = Set<String>()
+        var count = 0
+        for node in tab.nodes where SlotGrid.applies(to: node) && !handled.contains(node.id) {
+            guard let current = skin.node(id: node.id), !current.isImported else { continue }
+            let members = [current] + skin.companions(of: current)
+            handled.formUnion(members.map(\.id))
+            let union = members.map(\.rect).reduce(current.rect) { $0.union($1) }
+            guard let slots = SlotGrid.area(for: union),
+                  SlotGrid.overhang(of: union, in: slots.rect) > SlotGrid.tolerance,
+                  members.allSatisfy(skin.canMove) else { continue }
+            fitGroupToSlot(containing: current, quiet: true, centre: false)
+            count += 1
+        }
+        return count
     }
 
     /// Desktop text must be 16 px on screen (12 pt): raise the font height for the window scale.

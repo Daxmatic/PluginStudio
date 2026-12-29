@@ -238,7 +238,7 @@ struct NodeInspector: View {
                 }
                 HStack {
                     Button("Snap to slot") { skin.setRect(id: node.id, to: nearestSlot()) }
-                        .help("Move and size this control to the nearest 278 × 107 slot of the 4 × 4 grid")
+                        .help("Move and size this control to its slot (or the block of slots it covers) on the 4 × 4 grid")
                     Button("Fit in slot") { model.scale(node, toFit: nearestSlot(), within: skin.currentTab?.row(containing: node.rect)) }
                         .disabled(!model.canScale(node))
                         .help("Scale the control and its artwork evenly to fit the nearest slot, centred")
@@ -273,12 +273,13 @@ struct NodeInspector: View {
                 Label(count > 1 ? "Fit component (\(count) entries) to slot" : "Fit component to slot", systemImage: "rectangle.center.inset.filled")
             }
             .buttonStyle(.bordered)
-            .help("Shrink the whole component to the nearest 278 × 107 slot if it is larger, then centre it there")
+            .help("Shrink the whole component to its slot (or the block of slots it covers) if it is larger, then centre it there")
         }
     }
 
-    /// The slot of the 4 × 4 grid nearest the widget's top-left corner.
+    /// The slot area the widget covers (one slot or a block of them), else the slot nearest its top-left corner.
     private func nearestSlot() -> CGRect {
+        if let area = SlotGrid.area(for: node.rect) { return area.rect }
         let x = QLinks.slotX.min { abs($0 - node.rect.minX) < abs($1 - node.rect.minX) } ?? QLinks.slotX[0]
         let y = QLinks.slotY.min { abs($0 - node.rect.minY) < abs($1 - node.rect.minY) } ?? QLinks.slotY[0]
         return CGRect(x: x, y: y, width: 278, height: 107)

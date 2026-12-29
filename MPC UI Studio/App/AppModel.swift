@@ -584,7 +584,9 @@ final class AppModel {
             if let height = style?["font"]?["height"]?.doubleValue, height < stage.minTextPixels {
                 skin.setData(at: [.key("textStyle"), .key("font"), .key("height")], .double(stage.minTextPixels), on: node)
                 if skin.canMove(node) {
-                    let grown = StageFix.grownBox(node.rect, from: height, to: stage.minTextPixels, limit: tab.row(containing: node.rect))
+                    // The bigger box stays inside the label's slot (or its Q-Link row, off the grid).
+                    let limit = node.depth == 0 ? SlotGrid.area(for: node.rect)?.rect ?? tab.row(containing: node.rect) : tab.row(containing: node.rect)
+                    let grown = StageFix.grownBox(node.rect, from: height, to: stage.minTextPixels, limit: limit)
                     if grown != node.rect { skin.setRect(id: node.id, to: grown) }
                 }
                 resized += 1
@@ -648,13 +650,14 @@ final class AppModel {
         return replacements.count
     }
 
-    /// Fit a whole component (its entries together) into the slot nearest to it: shrunk evenly when it is
-    /// larger than the slot, then centred. Anything that cannot be rescaled (shared components) is only moved.
-    func fitGroupToSlot(containing node: SceneNode, quiet: Bool = false) {
+    /// Fit a whole component (its entries together) into its slot area (the slot, or the block of slots it
+    /// covers): shrunk evenly when it is larger, then centred there, or with `centre` false only moved as far as
+    /// needed to lie inside. Anything that cannot be rescaled (shared components) is only moved.
+    func fitGroupToSlot(containing node: SceneNode, quiet: Bool = false, centre: Bool = true) {
         guard let skin, skin.isEditable, let top = skin.topLevelNode(of: node) else { return }
         let members = [top] + skin.companions(of: top)
         let union = members.map(\.rect).reduce(top.rect) { $0.union($1) }
-        let slot = SkinDocument.nearestSlot(to: union)
+        let slot = SlotGrid.area(for: union)?.rect ?? SkinDocument.nearestSlot(to: union)
         let factor = min(1, slot.width / union.width, slot.height / union.height)
         var scaledNote = ""
         if factor < 0.999 {
@@ -668,11 +671,13 @@ final class AppModel {
                 scaledNote = " (too large for the slot, and it can't be rescaled)"
             }
         }
-        // Centre what is there now on the slot.
+        // Centre what is there now on the slot, or pull it just inside.
         let now = members.compactMap { skin.node(id: $0.id) }
         guard !now.isEmpty else { return }
         let area = now.map(\.rect).reduce(now[0].rect) { $0.union($1) }
-        let dx = slot.midX - area.midX, dy = slot.midY - area.midY
+        let inside = AutoFix.conform(area, minSide: 0, limit: slot)
+        let dx = centre ? slot.midX - area.midX : inside.minX - area.minX
+        let dy = centre ? slot.midY - area.midY : inside.minY - area.minY
         skin.beginGesture()
         for member in now where skin.canMove(member) {
             skin.setRect(id: member.id, to: member.rect.offsetBy(dx: dx, dy: dy))
@@ -695,10 +700,10 @@ final class AppModel {
             let members = [current] + skin.companions(of: current)
             handled.formUnion(members.map(\.id))
             let union = members.map(\.rect).reduce(current.rect) { $0.union($1) }
-            let slot = SkinDocument.nearestSlot(to: union)
+            let slot = SlotGrid.area(for: union)?.rect ?? SkinDocument.nearestSlot(to: union)
             let bound = members.contains { $0.handle != nil }
             guard bound, members.count > 1 || current.isContainer, !current.isImported,
-                  union.width <= 340, union.height <= 160,
+                  union.width <= slot.width + 62, union.height <= slot.height + 53,
                   hypot(slot.midX - union.midX, slot.midY - union.midY) <= 180 else { continue }
             fitGroupToSlot(containing: current, quiet: true)
             fitted += 1

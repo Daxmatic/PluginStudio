@@ -136,10 +136,39 @@ enum SkinLinter {
             }
         }
 
+        if !desktop { issues += slotIssues(tab) }
         issues += radioIssues(leaves)
         issues += missingImages(leaves, folder: folder)
         if !desktop { issues += pictureSizeIssues(leaves, folder: folder) }
         return issues.sorted { $0.severity > $1.severity }
+    }
+
+    // MARK: Slots
+
+    /// Everything on the grid should lie inside the slots it covers (one slot, or a block of them), and that
+    /// block inside one Q-Link focus group, so the MPC's focus frame surrounds the whole control.
+    private static func slotIssues(_ tab: SkinTab) -> [LintIssue] {
+        guard SlotGrid.usesGrid(groups: tab.qlinkBounds) else { return [] }
+        var issues: [LintIssue] = []
+        for node in tab.nodes where SlotGrid.applies(to: node) {
+            guard let slots = SlotGrid.area(for: node.rect) else { continue }
+            let where_ = slots.isSingle ? "its slot" : "its \(slots.sizeText) slot area"
+            let out = SlotGrid.overhang(of: node.rect, in: slots.rect)
+            if out > SlotGrid.tolerance {
+                issues.append(LintIssue(severity: .warning,
+                                        message: "“\(node.name)” sticks out of \(where_) by \(Int(out.rounded())) px.",
+                                        fix: "Fix all brings it inside, or use Fit component to slot.", nodeID: node.id))
+            }
+            if !SlotGrid.fitsOneGroup(slots, groups: tab.qlinkBounds) {
+                issues.append(LintIssue(severity: .warning,
+                                        message: "“\(node.name)” covers \(slots.sizeText) slots across two Q-Link focus groups, so the focus frame shows only part of it.",
+                                        fix: slots.rows.count > 1
+                                            ? "Make it one slot tall, or switch this page's Q-Link groups to columns."
+                                            : "Make it one slot wide, or switch this page's Q-Link groups to rows.",
+                                        nodeID: node.id))
+            }
+        }
+        return issues
     }
 
     // MARK: Radio rule
