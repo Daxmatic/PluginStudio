@@ -2,7 +2,8 @@
 //  ThemePicker.swift
 //  MPC UI Studio
 //
-//  The theme and accent new library widgets are drawn in.
+//  The theme and accent new library widgets are drawn in: the two studio themes, the SDK's official kits and
+//  every installed style, in one compact drop-down. The library previews below follow the choice.
 //
 
 import SwiftUI
@@ -10,31 +11,23 @@ import SwiftUI
 struct ThemePicker: View {
     @Environment(AppModel.self) private var model
 
+    private var styleThemes: [Theme] { model.styles.styles.map(Theme.from) }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text("Theme").font(.headline)
-            HStack(spacing: 10) {
-                ForEach(Theme.all) { base in
-                    let selected = model.theme.id == base.id
-                    Button {
-                        model.theme = base.withAccent(model.theme.accent)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 3) {
-                                swatch(base.page); swatch(base.panel); swatch(base.capTop); swatch(base.text); swatch(model.theme.accent)
-                            }
-                            Text(base.name).font(.callout.weight(.semibold))
-                            Text(base.tagline).font(.caption2).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
-                        }
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(selected ? Color.accentColor.opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: 10))
-                        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(selected ? Color.accentColor : Color.secondary.opacity(0.3), lineWidth: selected ? 2 : 1))
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Text("Theme").font(.headline)
+                Picker("Theme", selection: themeID) {
+                    Section("Studio") { options(Theme.all) }
+                    Section("SDK kits") { options(Theme.sdkKits) }
+                    if !styleThemes.isEmpty {
+                        Section("Styles") { options(styleThemes) }
                     }
-                    .buttonStyle(.plain)
-                    .help("Use the \(base.name) theme for new widgets")
                 }
+                .labelsHidden()
+                .help("The colours new library widgets are drawn in")
             }
+            ThemeSwatches(theme: model.theme)
             Text("Accent").font(.caption).foregroundStyle(.secondary)
             FlowLayout(spacing: 8) {
                 ForEach(Theme.accentChoices, id: \.name) { choice in
@@ -52,7 +45,34 @@ struct ThemePicker: View {
         }
     }
 
-    private func swatch(_ c: RGBA) -> some View {
-        Circle().fill(c.color).frame(width: 14, height: 14).overlay { Circle().strokeBorder(.black.opacity(0.2)) }
+    /// Picking a theme takes its own accent too; the accent dots change it afterwards.
+    private var themeID: Binding<String> {
+        Binding(
+            get: { model.theme.id },
+            set: { id in
+                if let theme = (Theme.all + Theme.sdkKits + styleThemes).first(where: { $0.id == id }) { model.theme = theme }
+            })
+    }
+
+    private func options(_ themes: [Theme]) -> some View {
+        ForEach(themes) { theme in
+            Text(theme.name).tag(theme.id)
+        }
+    }
+}
+
+/// The chosen theme at a glance: its colours and what it is.
+private struct ThemeSwatches: View {
+    let theme: Theme
+
+    var body: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 3) {
+                ForEach(Array([theme.page, theme.panel, theme.capTop, theme.text, theme.accent].enumerated()), id: \.offset) { _, colour in
+                    Circle().fill(colour.color).frame(width: 14, height: 14).overlay { Circle().strokeBorder(.black.opacity(0.2)) }
+                }
+            }
+            Text(theme.tagline).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+        }
     }
 }

@@ -493,7 +493,7 @@ struct StepperComponentTests {
 
     @Test func everyStyleBuilds() throws {
         let item = try #require(ComponentLibrary.items.first { $0.id == "combobox-slider" })
-        for theme in Theme.all { #expect(item.make(theme, LibraryOptions()) != nil) }
+        for theme in Theme.all + Theme.sdkKits { #expect(item.make(theme, LibraryOptions()) != nil) }
     }
 
     @Test func aStyleGivesAThemeThatBuildsTheCombobox() throws {

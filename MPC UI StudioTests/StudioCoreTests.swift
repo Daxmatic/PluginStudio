@@ -105,7 +105,7 @@ struct ComponentLibraryTests {
     }
 
     @Test func themesMeetTextContrast() {
-        for theme in Theme.all {
+        for theme in Theme.all + Theme.sdkKits {
             #expect(theme.textContrast >= 4.5, "\(theme.name) primary text")
             #expect(theme.mutedTextContrast >= 4.5, "\(theme.name) muted text")
         }

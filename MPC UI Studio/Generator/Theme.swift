@@ -164,6 +164,18 @@ nonisolated struct Theme: Identifiable, Hashable, Sendable {
 
     static let all: [Theme] = [.inkOnPaper, .glowOnNight]
 
+    /// The SDK's official UI kits (tools/make_ui_kit.py): the same dark greys, one accent each.
+    static let sdkKits: [Theme] = [
+        ("mpc-red", "MPC Red", 0xD31145), ("amber", "Amber", 0xFFA21A), ("cyan", "Cyan", 0x19C6E0),
+        ("lime", "Lime", 0x8FD21F), ("violet", "Violet", 0x9B63FF), ("mono", "Mono", 0xE4E4E6)
+    ].map { id, name, accent in
+        Theme(id: "sdk-\(id)", name: "SDK \(name)", tagline: "The SDK's official \(id) kit", isDark: true,
+              page: RGBA(0x1E1D1E), panel: RGBA(0x2A2A2D), panelEdge: RGBA(0x3C3C40), track: RGBA(0x434347),
+              accent: RGBA(UInt32(accent)), text: RGBA(0xF2F2F2), textMuted: RGBA(0xB9B9BD),
+              capTop: RGBA(0x3C3C40), capBottom: RGBA(0x171718), capEdge: RGBA(0x0E0E0F),
+              pointer: RGBA(0xF2F2F2), shadow: RGBA(0x000000, alpha: 0.5))
+    }
+
     /// Accent swatches that work on both themes.
     static let accentChoices: [(name: String, colour: RGBA)] = [
         ("Vermilion", RGBA(0xE2552B)), ("Mint", RGBA(0x4FE3C1)), ("Amber", RGBA(0xFFB020)),
