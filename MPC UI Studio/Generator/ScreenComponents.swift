@@ -25,7 +25,7 @@ nonisolated extension ComponentLibrary {
                            rect: rect, parameter: nil, focusable: false, visibleWhen: visibleWhen)
     }
 
-    private static func textLabel(_ name: String, kind: String, rect: CGRect, parameter: Int?, size: Double, colour: RGBA,
+    static func textLabel(_ name: String, kind: String, rect: CGRect, parameter: Int?, size: Double, colour: RGBA,
                                   style: String = "Bold", justification: String = "left verticallyCentred",
                                   textCase: String = "Original") -> JSON {
         let data = JSON.object(JSONObject(pairs: [

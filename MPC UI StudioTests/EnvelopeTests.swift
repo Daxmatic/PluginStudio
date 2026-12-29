@@ -41,4 +41,41 @@ struct EnvelopeTests {
         #expect(points.first?.x == 8)
         #expect(abs((points.last?.x ?? 0) - 192) < 0.001)
     }
+
+    @Test func readoutsShowEachStagesNameAndValueFromTheSameParameters() throws {
+        let item = try #require(ComponentLibrary.items.first { $0.id == "envelope-adsr-readouts" })
+        var options = LibraryOptions()
+        options.parameter = 10
+        options.origin = CGPoint(x: 20, y: 30)
+        let made = try #require(item.make(Theme.glowOnNight, options))
+        #expect(made.entries.count == 9)                    // the curve, then a name and a value per stage
+
+        let curve = try #require(made.entries.first)
+        #expect(curve["componentData"]?["type"]?.stringValue == "Envelope")
+        #expect(curve["componentData"]?["data"]?["releaseHandle"]?.stringValue == "Parameter 13")
+
+        let labels = made.entries.dropFirst()
+        for (n, label) in labels.enumerated() {
+            let stage = n / 2
+            #expect(label["componentData"]?["type"]?.stringValue == "Label")
+            #expect(label["componentData"]?["data"]?["type"]?.stringValue == (n % 2 == 0 ? "Name" : "Value"))
+            let map = label["handle remapping"]?["map"]?.arrayValue ?? []
+            #expect(map.first?["value"]?.stringValue == "Parameter \(10 + stage)", "label \(n)")
+        }
+        // Everything lies inside the component's bounds, and the labels sit below the curve.
+        let bounds = made.bounds
+        #expect(bounds.minX == 20 && bounds.minY == 30)
+        let curveRect = try #require(ComponentCapture.boundsRect(of: curve))
+        for label in labels {
+            let r = try #require(ComponentCapture.boundsRect(of: label))
+            #expect(bounds.contains(r))
+            #expect(r.minY >= curveRect.maxY)
+        }
+    }
+
+    @Test func readoutsWithoutAParameterStayUnbound() throws {
+        let item = try #require(ComponentLibrary.items.first { $0.id == "envelope-adsr-readouts" })
+        let made = try #require(item.make(Theme.glowOnNight, LibraryOptions()))
+        #expect(made.entries.dropFirst().allSatisfy { ($0["handle remapping"]?["map"]?.arrayValue ?? []).isEmpty })
+    }
 }
