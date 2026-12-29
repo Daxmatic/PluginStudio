@@ -34,7 +34,14 @@ struct CreateComponentTests {
         #expect(instance.type == "B1")
         #expect(instance.handle == "Parameter 7")
         // Its parts read Data from the instance, so a copy can be bound elsewhere.
-        #expect(skin.currentTab?.nodes.filter { $0.depth == 1 }.count == 3)
+        #expect(skin.currentTab?.nodes.filter { $0.depth == 1 }.count == 4)
+
+        // Like the example skins: a toggle action on the component, a focus frame, parts that never take focus.
+        let definition = try #require(skin.tui["pageData"].map(SkinScene.localDefinitions)?["B1"]?.value)
+        #expect(definition["actions"]?.arrayValue?.first?["handler"]?.stringValue == "Toggle Switch")
+        let parts = definition["componentsData"]?.arrayValue ?? []
+        #expect(parts.first?["componentData"]?["type"]?.stringValue == "Focus")
+        #expect(parts.allSatisfy { $0["bounds"]?["acceptsHWFocus"]?.stringValue == "No" })
 
         skin.duplicate(ids: [id])
         let copy = try #require(skin.currentTab?.nodes.filter { $0.depth == 0 && $0.id != id }.first)
@@ -114,7 +121,7 @@ struct DefinitionRenameTests {
         #expect(tops.allSatisfy { $0.type == "Pad" })
         #expect(skin.definitionKeys.contains("Pad") && !skin.definitionKeys.contains("b1"))
         // The parts still resolve through the renamed definition.
-        #expect(skin.currentTab?.nodes.filter { $0.depth == 1 }.count == 6)
+        #expect(skin.currentTab?.nodes.filter { $0.depth == 1 }.count == 8)
         // A taken name is refused.
         #expect(!skin.canNameDefinition("Pad", replacing: "other"))
     }

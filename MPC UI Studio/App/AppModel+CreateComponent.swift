@@ -45,9 +45,38 @@ extension AppModel {
                 // Inside the definition the widget reads "Data" straight from its instance.
                 entry.setValue(.array([]), at: [.key("handle remapping"), .key("map")])
             }
+            // Inside a component only the component itself takes hardware focus (as in the example skins).
+            entry.setValue(.string("No"), at: [.key("bounds"), .key("acceptsHWFocus")])
             parts.append(entry)
         }
         guard !parts.isEmpty else { return nil }
+
+        // A focus frame over the whole component, shown while it has focus, like the example skins have.
+        if !usable.contains(where: { $0.type == "Focus" }) {
+            let focusData = JSON.object(JSONObject(pairs: [
+                ("version", .int(1)), ("backgroundColour", .string("00000000")), ("outlineColour", .string("00000000")),
+                ("backgroundInset", .double(2)), ("outlineThickness", .double(0))
+            ]))
+            var focus = EntryBuilder.entry(name: "Focus", type: "Focus", data: focusData,
+                                           rect: CGRect(origin: .zero, size: union.size), parameter: nil, focusable: false)
+            focus.setValue(.string("WhenFocussed"), at: [.key("bounds"), .key("whenVisible")])
+            parts.insert(focus, at: 0)
+        }
+
+        // What a tap does is set on the component itself: a lone on/off button toggles, a knob or fader is
+        // grabbed by the Q-Link handler. Radio groups keep their own buttons' taps.
+        func action(_ event: String, _ handler: String) -> JSON {
+            .object(JSONObject(pairs: [("version", .int(1)), ("onAction", .string(event)), ("handler", .string(handler)),
+                                       ("handleName", .string("Data")), ("additionalData", .string(""))]))
+        }
+        let buttons = usable.filter { $0.category == .button }
+        let loneToggle = buttons.count == 1 && buttons[0].data["numButtonsInGroup"]?.intValue ?? 1 == 1
+        var actions: [JSON] = []
+        if loneToggle {
+            actions = [action("Mouse Down", "Toggle Switch"), action("Enter Pressed", "Toggle Switch")]
+        } else if buttons.isEmpty, usable.contains(where: { $0.category == .knob || $0.category == .slider }) {
+            actions = [action("Mouse Down", "Q-Link")]
+        }
 
         let taken = Set(skin.tui["pageData"].map(SkinScene.localDefinitions)?.keys.map { $0 } ?? [])
         let base = name.map { $0.isLetter || $0.isNumber ? String($0) : "_" }.joined()
@@ -57,7 +86,7 @@ extension AppModel {
 
         let none = JSON.object(JSONObject(pairs: [("version", .int(1)), ("colour", .string("0")), ("image", .string(""))]))
         let definition = JSON.object(JSONObject(pairs: [
-            ("version", .int(2)), ("actions", .array([])),
+            ("version", .int(2)), ("actions", .array(actions)),
             ("backgroundData", .object(JSONObject(pairs: [("version", .int(1)), ("focussed", none), ("unfocussed", none)]))),
             ("ignoreMousePresses", .bool(false)), ("disableCoarseDataWheel", .bool(false)),
             ("componentsData", .array(parts))
