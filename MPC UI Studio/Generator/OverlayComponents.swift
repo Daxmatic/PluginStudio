@@ -172,10 +172,13 @@ nonisolated extension ComponentLibrary {
         .object(JSONObject(pairs: [("key", .string(key)), ("value", value)]))
     }
 
+    /// A control action. A menu overlay is opened with an empty handle, like Akai's own skins do: with "Data"
+    /// the MPC ticks the current choice but lists no names.
     static func action(_ trigger: String, handler: String, additional: String) -> JSON {
-        .object(JSONObject(pairs: [
+        let handle = handler == "Show Overlay" && additional == menuOverlayKey ? "" : "Data"
+        return .object(JSONObject(pairs: [
             ("version", .int(1)), ("onAction", .string(trigger)), ("handler", .string(handler)),
-            ("handleName", .string("Data")), ("additionalData", .string(additional))
+            ("handleName", .string(handle)), ("additionalData", .string(additional))
         ]))
     }
 

@@ -150,7 +150,8 @@ final class SkinDocument {
         if fm.fileExists(atPath: tuiURL.path), !fm.fileExists(atPath: backup.path) {
             try fm.copyItem(at: tuiURL, to: backup)
         }
-        try JSONWriter.data(tui, trailingNewline: true).write(to: tuiURL, options: .atomic)
+        // On the touch screen, menu overlays open with an empty handle as in Akai's own skins (or the MPC lists no names).
+        try JSONWriter.data(file.isDesktop ? tui : MenuOverlayHandles.fixed(tui).tree, trailingNewline: true).write(to: tuiURL, options: .atomic)
         if let qlinks {
             try JSONWriter.data(qlinks).write(to: folder.appending(path: "Q-Links.json"), options: .atomic)
         }

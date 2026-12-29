@@ -136,6 +136,7 @@ final class BuildRunner {
         let reportedFailure = kind == .test && steps[i].log.contains { $0.contains("FAIL") }
         let passed = status == 0 && !reportedFailure
         steps[i].state = passed ? .passed : .failed
+        if kind == .build, passed { fixMenuOverlays(in: project, step: i) }
         if kind == .preview { loadPreviews(project) }
         return passed
     }
@@ -214,6 +215,21 @@ final class BuildRunner {
         let files = (try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
         previews = files.filter { $0.pathExtension.lowercased() == "png" }
             .sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+    }
+
+    /// The SDK writes menu overlay actions with the handle "Data", which leaves the MPC's list without names.
+    private func fixMenuOverlays(in project: URL, step i: Int) {
+        guard let skins = outputFolder(in: project)?.appending(path: "Plugin Skins") else { return }
+        for name in ["TUI.json"] {   // the touch screen; the desktop files are left as the SDK writes them
+            let url = skins.appending(path: name)
+            guard FileManager.default.fileExists(atPath: url.path) else { continue }
+            do {
+                let changed = try MenuOverlayHandles.fix(fileAt: url)
+                if changed > 0 { steps[i].log.append("Plugin Studio: \(changed) menu action\(changed == 1 ? "" : "s") in \(name) now open the list with its names.") }
+            } catch {
+                steps[i].log.append("Plugin Studio: could not check the menu actions in \(name): \(error.localizedDescription)")
+            }
+        }
     }
 
     /// The finished "<Manufacturer> - VST - <Name>" output folder, if there is one.
