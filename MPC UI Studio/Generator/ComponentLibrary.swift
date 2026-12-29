@@ -334,7 +334,34 @@ nonisolated enum ComponentLibrary {
                     }
                 })
         }
-        return [toggle, radio(2), radio(3), radio(4)]
+        return [toggle] + ButtonShape.allCases.map(shapedToggle) + [radio(2), radio(3), radio(4)]
+    }
+
+    /// An on/off button drawn in one of the `ButtonShape`s, laid out like the lamp toggle.
+    private static func shapedToggle(_ shape: ButtonShape) -> LibraryItem {
+        LibraryItem(
+            id: "button-\(shape.rawValue)", title: shape.title, subtitle: shape.subtitle,
+            category: .buttons, symbol: shape.symbol,
+            make: { theme, options in
+                let size = shape.size
+                let caption = shape.hasCaption ? options.captions.first.map { String($0.prefix(3)) } : nil
+                guard let on = AssetRenderer.png(AssetRenderer.shapedButton(shape, theme: theme, on: true, caption: caption)),
+                      let off = AssetRenderer.png(AssetRenderer.shapedButton(shape, theme: theme, on: false, caption: caption)) else { return nil }
+                let tag = "\(shape.rawValue)-\(slug(theme))-\(caption ?? "")"
+                let onPath = "studio/btn-on-\(tag).png", offPath = "studio/btn-off-\(tag).png"
+                let rect = CGRect(x: options.origin.x, y: options.origin.y + captionHeight, width: size.width, height: size.height)
+                let data = JSON.object(JSONObject(pairs: [
+                    ("version", .int(2)), ("onImage", .string(onPath)), ("offImage", .string(offPath)),
+                    ("buttonId", .int(1)), ("numButtonsInGroup", .int(1)), ("handleName", .string("Data")),
+                    ("gestureBehaviour", .string("Instant"))
+                ]))
+                let captions = buttonCaptions(theme: theme, origin: options.origin, width: size.width, buttonHeight: size.height, parameter: options.parameter)
+                return GeneratedComponent(
+                    assets: [onPath: on, offPath: off],
+                    entries: [EntryBuilder.entry(name: shape.title, type: "Button", data: data, rect: rect, parameter: options.parameter)] + captions,
+                    bounds: CGRect(origin: options.origin, size: CGSize(width: size.width, height: size.height + captionHeight * 2)))
+            },
+            preview: { theme in AssetRenderer.shapedButton(shape, theme: theme, on: true, caption: "FX") })
     }
 
     // MARK: Panels & pages

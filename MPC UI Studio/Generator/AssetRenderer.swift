@@ -67,7 +67,7 @@ nonisolated enum AssetRenderer {
 
     private static func rad(_ degrees: Double) -> CGFloat { CGFloat(degrees * .pi / 180) }
 
-    private static func linearGradient(_ top: RGBA, _ bottom: RGBA) -> CGGradient? {
+    static func linearGradient(_ top: RGBA, _ bottom: RGBA) -> CGGradient? {
         CGGradient(colorsSpace: colorSpace, colors: [top.cgColor, bottom.cgColor] as CFArray, locations: [0, 1])
     }
 
