@@ -114,8 +114,9 @@ nonisolated enum QLinks {
         area(group: min(index, 3), lo: 0, hi: 3, rows: rows)
     }
 
-    /// One padded frame per row (or column) that has a bound control in it, spanning just those slots.
-    static func areasMatchingLayout(_ tab: SkinTab, rows: Bool) -> [CGRect] {
+    /// One frame per row (or column) that has a bound control in it, all the same length. They run the full width of the
+    /// slot grid (full height for columns), or the length of the widest frame the page has now when that was changed.
+    static func areasMatchingLayout(_ tab: SkinTab, rows: Bool, keeping current: [CGRect] = []) -> [CGRect] {
         var used = Set<Int>()   // row * 4 + column
         for node in tab.nodes where node.depth == 0 && node.handle != nil {
             let p = node.rect.origin
@@ -123,10 +124,15 @@ nonisolated enum QLinks {
                 used.insert(r * 4 + c)
             } }
         }
-        return (0..<4).compactMap { g in
-            let cells = (0..<4).filter { k in used.contains(rows ? g * 4 + k : k * 4 + g) }
-            guard let lo = cells.min(), let hi = cells.max() else { return nil }
-            return area(group: g, lo: lo, hi: hi, rows: rows)
+        let groups = (0..<4).filter { g in (0..<4).contains { k in used.contains(rows ? g * 4 + k : k * 4 + g) } }
+        let standard = area(group: 0, lo: 0, hi: 3, rows: rows)
+        // The length of a frame runs along x for rows and along y for columns.
+        let widest = current.max { (rows ? $0.width : $0.height) < (rows ? $1.width : $1.height) }
+        let span = widest ?? standard
+        return (groups.isEmpty ? Array(0..<4) : groups).map { g in
+            let frame = area(group: g, lo: 0, hi: 3, rows: rows)
+            return rows ? CGRect(x: span.minX, y: frame.minY, width: span.width, height: frame.height)
+                        : CGRect(x: frame.minX, y: span.minY, width: frame.width, height: span.height)
         }
     }
 

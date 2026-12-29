@@ -57,11 +57,10 @@ struct QLinkFramesSection: View {
                     Button("Remove last area") { apply(Array(frames.dropLast())) }
                         .disabled(frames.isEmpty)
                     Button("Rebuild rectangles") {
-                        let rebuilt = QLinks.areasMatchingLayout(tab, rows: rows)
-                        apply(rebuilt.isEmpty ? QLinks.groupBounds(rows: rows).compactMap(RectString.parse) : rebuilt)
+                        apply(QLinks.areasMatchingLayout(tab, rows: rows, keeping: tab.qlinkBounds))
                         skin.frameSelection = nil
                     }
-                    .help("Replace the areas with one padded frame per \(rows ? "row" : "column") that has controls in it")
+                    .help("Replace the areas with equal frames, one per \(rows ? "row" : "column") that has controls in it, as long as the longest area is now")
                 }
                 .controlSize(.small)
             }

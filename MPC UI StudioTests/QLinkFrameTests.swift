@@ -37,4 +37,16 @@ struct QLinkFrameTests {
         let column = QLinks.newArea(index: 2, rows: false)
         #expect(column.minX == QLinks.slotX[2] - 10 && column.height == QLinks.slotY[3] + 107 - QLinks.slotY[0] + 20)
     }
+
+    @Test func rebuiltRectanglesAreAllTheSameLengthAndKeepAChangedLength() throws {
+        let skin = try SkinDocument.open(try TestSkins.makeProject())
+        let tab = try #require(skin.currentTab)
+        let standard = QLinks.areasMatchingLayout(tab, rows: true)
+        #expect(Set(standard.map(\.width)).count == 1 && Set(standard.map(\.minX)).count == 1)
+        #expect(standard.allSatisfy { $0.width == QLinks.slotX[3] + 278 - QLinks.slotX[0] + 20 })
+        // One frame was shortened and another lengthened: all follow the longest.
+        let edited = [CGRect(x: 13, y: 35, width: 600, height: 127), CGRect(x: 13, y: 185, width: 900, height: 127)]
+        let kept = QLinks.areasMatchingLayout(tab, rows: true, keeping: edited)
+        #expect(kept.allSatisfy { $0.width == 900 && $0.minX == 13 })
+    }
 }
