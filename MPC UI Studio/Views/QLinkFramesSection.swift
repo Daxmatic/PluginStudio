@@ -13,18 +13,26 @@ struct QLinkFramesSection: View {
     let skin: SkinDocument
     let tab: SkinTab
     let rows: Bool
+    @State private var expanded = true
     @AppStorage("qlinkFramesAutoFit") private var autoFit = true
 
     var body: some View {
         let frames = tab.qlinkBounds
-        DisclosureGroup("Focus frames (\(frames.count))") {
+        DisclosureGroup("Focus areas (\(frames.count))", isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 8) {
-                Text(rows ? "Each frame surrounds one row. Change its length to make the row longer or shorter."
-                          : "Each frame surrounds one column. Change its length to make the column longer or shorter.")
+                Text("Drag an area on the page to move it, or its handles to resize it. The arrow keys nudge the selected area. Or type the numbers here.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(frames.indices, id: \.self) { i in
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(rows ? "Row \(i + 1)" : "Column \(i + 1)").font(.caption.weight(.semibold))
+                        Button { skin.frameSelection = i } label: {
+                            Text("Area \(i + 1)")
+                                .font(.caption.weight(.semibold))
+                                .padding(.horizontal, 6).padding(.vertical, 2)
+                                .background(skin.frameSelection == i ? Color.yellow : Color.clear, in: Capsule())
+                                .foregroundStyle(skin.frameSelection == i ? Color.black : Color.primary)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Select this area on the page")
                         Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
                             GridRow {
                                 field("X", frames, i, \.origin.x)
@@ -43,6 +51,10 @@ struct QLinkFramesSection: View {
                 HStack {
                     Button("Fit now") { model.fitPageToSlots() }
                         .help("Fit the page's components into the current frames")
+                    Button("Add area", action: addArea)
+                        .help("One more frame, next to the last one")
+                    Button("Remove last area") { apply(Array(frames.dropLast())) }
+                        .disabled(frames.isEmpty)
                     Button("Reset frames") { apply(QLinks.groupBounds(rows: rows).compactMap(RectString.parse)) }
                         .help("Back to the standard frames around the slot grid")
                 }
@@ -71,6 +83,14 @@ struct QLinkFramesSection: View {
                 .labelsHidden()
                 .help("Up or down by 5 px")
         }
+    }
+
+    private func addArea() {
+        var frames = tab.qlinkBounds
+        let base = frames.last ?? QLinks.groupBounds(rows: rows).compactMap(RectString.parse).first ?? CGRect(x: 13, y: 35, width: 1254, height: 127)
+        frames.append(base.offsetBy(dx: rows ? 0 : base.width + 12, dy: rows ? base.height + 12 : 0))
+        apply(frames)
+        skin.frameSelection = frames.count - 1
     }
 
     /// Write the frames, then fit the components to them as part of the same undo step.

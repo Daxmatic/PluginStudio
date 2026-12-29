@@ -15,6 +15,8 @@ struct CanvasView: View {
     let zoom: CGFloat
     let showQLinkBounds: Bool
     let showSidebarZone: Bool
+    /// The Q-Links panel is open: drag and resize the focus frames instead of the widgets.
+    var editFrames = false
     /// Non-nil while Play mode is on: the canvas operates controls instead of editing.
     var play: PlayState? = nil
 
@@ -29,11 +31,16 @@ struct CanvasView: View {
     private enum DragMode {
         case move(applied: CGSize)
         case resize(CanvasRenderer.Handle, original: CGRect, id: String)
+        case frameMove(index: Int, original: CGRect, all: [CGRect])
+        case frameResize(CanvasRenderer.Handle, index: Int, original: CGRect, all: [CGRect])
         case none
     }
 
     @State private var dragMode: DragMode?
     @State private var playDrag: PlayDrag?
+    @State private var frameUndoMark = 0
+    @State private var frameChanged = false
+    @AppStorage("qlinkFramesAutoFit") private var autoFit = true
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -52,7 +59,8 @@ struct CanvasView: View {
                         ctx.scaleBy(x: zoom, y: zoom)
                         CanvasRenderer.draw(
                             .init(skin: skin, images: model.images, tab: tab, zoom: zoom,
-                                  showQLinkBounds: showQLinkBounds, showSidebarZone: showSidebarZone, play: play),
+                                  showQLinkBounds: showQLinkBounds, showSidebarZone: showSidebarZone,
+                                  editFrames: editFrames && play == nil, play: play),
                             in: &ctx)
                     }
                     .frame(width: tab.canvas.width * zoom, height: tab.canvas.height * zoom)
@@ -153,6 +161,10 @@ struct CanvasView: View {
                 case .resize(let handle, let original, let id):
                     skin.beginGesture()
                     skin.setRect(id: id, to: handle.resized(original, by: delta))
+                case .frameMove(let index, let original, let all):
+                    writeFrame(index, original.offsetBy(dx: delta.width, dy: delta.height), of: all, delta: delta)
+                case .frameResize(let handle, let index, let original, let all):
+                    writeFrame(index, handle.resized(original, by: delta, minimum: 20), of: all, delta: delta)
                 default: break
                 }
             }
@@ -160,10 +172,40 @@ struct CanvasView: View {
                 playDrag = nil
                 skin.endGesture()
                 dragMode = nil
+                if frameChanged {
+                    frameChanged = false
+                    // Fit the page's components to the new frames, as part of the same undo step.
+                    if autoFit { model.fitPageToSlots() }
+                    skin.collapseUndo(since: frameUndoMark)
+                }
             }
     }
 
+    /// Write one frame while it is dragged. Everything dragged since the mouse went down is one undo step.
+    private func writeFrame(_ index: Int, _ rect: CGRect, of all: [CGRect], delta: CGSize) {
+        guard let tab = skin.currentTab, all.indices.contains(index), delta != .zero || frameChanged else { return }
+        if !frameChanged { frameUndoMark = skin.undoMark; frameChanged = true }
+        skin.beginGesture()
+        var frames = all
+        frames[index] = rect
+        skin.setQLinkFrames(frames, for: tab)
+    }
+
+    /// Mouse down in frame mode: a handle of the selected frame, else the smallest frame under the point.
+    private func beginFrame(at point: CGPoint) {
+        let frames = skin.currentTab?.qlinkBounds ?? []
+        if let i = skin.frameSelection, frames.indices.contains(i),
+           let handle = CanvasRenderer.handle(at: point, in: frames[i], zoom: zoom) {
+            dragMode = .frameResize(handle, index: i, original: frames[i], all: frames)
+            return
+        }
+        let hit = frames.indices.filter { frames[$0].contains(point) }.min { frames[$0].width * frames[$0].height < frames[$1].width * frames[$1].height }
+        skin.frameSelection = hit
+        dragMode = hit.map { .frameMove(index: $0, original: frames[$0], all: frames) } ?? DragMode.none
+    }
+
     private func begin(at point: CGPoint) {
+        if editFrames { beginFrame(at: point); return }
         // Resize handle on the single selected node?
         if skin.selection.count == 1, let node = skin.selectedNodes.first, skin.canMove(node),
            let handle = CanvasRenderer.handle(at: point, in: node.rect, zoom: zoom) {
@@ -188,6 +230,7 @@ struct CanvasView: View {
 
     private func handleKey(_ press: KeyPress) -> KeyPress.Result {
         let step: CGFloat = press.modifiers.contains(.shift) ? 10 : 1
+        if editFrames, play == nil { return nudgeFrame(press, step: step) }
         switch press.key {
         case .leftArrow: skin.move(ids: skin.selection, by: CGSize(width: -step, height: 0))
         case .rightArrow: skin.move(ids: skin.selection, by: CGSize(width: step, height: 0))
@@ -201,6 +244,23 @@ struct CanvasView: View {
                 skin.selection = Set((skin.currentTab?.nodes ?? []).filter { $0.depth == 0 }.map(\.id))
             } else { return .ignored }
         }
+        return .handled
+    }
+
+    /// Arrow keys move the selected focus frame (Shift = 10 px).
+    private func nudgeFrame(_ press: KeyPress, step: CGFloat) -> KeyPress.Result {
+        var d = CGSize.zero
+        switch press.key {
+        case .leftArrow: d.width = -step
+        case .rightArrow: d.width = step
+        case .upArrow: d.height = -step
+        case .downArrow: d.height = step
+        default: return .ignored
+        }
+        guard let tab = skin.currentTab, let i = skin.frameSelection, tab.qlinkBounds.indices.contains(i) else { return .handled }
+        var frames = tab.qlinkBounds
+        frames[i] = frames[i].offsetBy(dx: d.width, dy: d.height)
+        skin.setQLinkFrames(frames, for: tab)
         return .handled
     }
 

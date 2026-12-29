@@ -172,6 +172,7 @@ struct StudioView: View {
                     generatedBanner
                 }
                 CanvasView(skin: skin, zoom: zoom, showQLinkBounds: showQLinks, showSidebarZone: showSidebarZone,
+                           editFrames: rightTab == .qlinks,
                            play: playing ? playState : nil)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .onGeometryChange(for: CGSize.self, of: { $0.size }) { size in

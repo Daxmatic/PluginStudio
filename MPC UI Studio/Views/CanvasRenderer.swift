@@ -18,6 +18,8 @@ enum CanvasRenderer {
         let zoom: CGFloat
         let showQLinkBounds: Bool
         let showSidebarZone: Bool
+        /// True while the Q-Links panel is open: the focus frames are what gets edited, widgets are only shown.
+        var editFrames = false
         /// Live values when Play mode is on; nil = the static edit-mode look.
         var play: PlayState? = nil
     }
@@ -55,13 +57,15 @@ enum CanvasRenderer {
             ctx.stroke(Path { $0.move(to: CGPoint(x: zone.minX, y: 0)); $0.addLine(to: CGPoint(x: zone.minX, y: area.height)) },
                        with: .color(.orange.opacity(0.5)), style: StrokeStyle(lineWidth: 1 / c.zoom, dash: [6 / c.zoom, 4 / c.zoom]))
         }
-        if c.showQLinkBounds {
+        if c.editFrames {
+            drawFrameEditor(c, in: &ctx)
+        } else if c.showQLinkBounds {
             for rect in c.tab.qlinkBounds {
                 ctx.stroke(Path(roundedRect: rect, cornerRadius: 6), with: .color(.orange.opacity(0.55)),
                            style: StrokeStyle(lineWidth: 1.5 / c.zoom, dash: [8 / c.zoom, 5 / c.zoom]))
             }
         }
-        if c.play == nil { drawSelection(c, in: &ctx) }
+        if c.play == nil, !c.editFrames { drawSelection(c, in: &ctx) }
     }
 
     // MARK: Selection
@@ -108,6 +112,31 @@ enum CanvasRenderer {
         return Handle.allCases.first { h in
             let p = h.point(in: rect)
             return abs(p.x - point.x) <= tolerance && abs(p.y - point.y) <= tolerance
+        }
+    }
+
+    /// The Q-Link focus frames as yellow areas; the selected one shows its handles.
+    private static func drawFrameEditor(_ c: Context, in ctx: inout GraphicsContext) {
+        let line = 2 / c.zoom
+        for (i, rect) in c.tab.qlinkBounds.enumerated() {
+            let selected = c.skin.frameSelection == i
+            let shape = Path(roundedRect: rect, cornerRadius: 6)
+            ctx.fill(shape, with: .color(.yellow.opacity(selected ? 0.14 : 0.05)))
+            ctx.stroke(shape, with: .color(.yellow.opacity(selected ? 1 : 0.7)),
+                       style: StrokeStyle(lineWidth: line, dash: selected ? [] : [8 / c.zoom, 5 / c.zoom]))
+            let label = Text("Area \(i + 1)").font(.system(size: 11 / c.zoom, weight: .bold)).foregroundColor(.black)
+            let chip = CGRect(x: rect.minX + 4 / c.zoom, y: rect.minY + 4 / c.zoom, width: 52 / c.zoom, height: 16 / c.zoom)
+            ctx.fill(Path(roundedRect: chip, cornerRadius: 3 / c.zoom), with: .color(.yellow))
+            ctx.draw(label, at: CGPoint(x: chip.midX, y: chip.midY))
+            if selected {
+                let s = handleSize(zoom: c.zoom)
+                for h in Handle.allCases {
+                    let p = h.point(in: rect)
+                    let box = CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)
+                    ctx.fill(Path(box), with: .color(.white))
+                    ctx.stroke(Path(box), with: .color(.yellow), lineWidth: 1.5 / c.zoom)
+                }
+            }
         }
     }
 
