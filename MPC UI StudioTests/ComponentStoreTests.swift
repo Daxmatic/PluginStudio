@@ -48,7 +48,7 @@ struct ComponentStoreTests {
         target.addComponent(generated)
 
         let nodes = try #require(target.currentTab?.nodes)
-        #expect(nodes.count == 4)                                   // knob + three radio segments
+        #expect(nodes.count == 6)                                   // knob + three radio segments + their name and value
         #expect(nodes.map { $0.rect.minX }.min() == 100)            // group moved to the drop point
         #expect(nodes.map { $0.rect.minY }.min() == 50)
         #expect(Set(nodes.compactMap(\.handle)) == ["Parameter 0", "Parameter 1"])
@@ -369,7 +369,7 @@ struct StepperComponentTests {
         let lamp = try #require(other.make(Theme.all[0], o))
         try AssetWriter.write(lamp.assets, into: doc.folder)
         doc.addComponent(lamp, replacing: slider.id)
-        #expect(doc.currentTab?.nodes.filter { $0.depth == 0 }.count == 1)
+        #expect(doc.currentTab?.nodes.filter { $0.depth == 0 }.count == 3)   // the toggle with its name and value labels
 
         // Deleting one entry of a component removes all of it.
         doc.undo()

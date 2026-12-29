@@ -15,6 +15,8 @@ struct MultiInspector: View {
     @State private var showSwapAll = false
     @State private var showSwapOne = false
     @State private var percent = 100.0
+    @State private var creating = false
+    @State private var componentName = ""
 
     var body: some View {
         let union = nodes.map(\.rect).reduce(nodes[0].rect) { $0.union($1) }
@@ -29,6 +31,7 @@ struct MultiInspector: View {
                         SwapPopover(skin: skin, node: component, dismiss: { showSwapOne = false })
                     }
             }
+            createComponentButton
             if !components.isEmpty {
                 Button(action: fitToSlots) {
                     Label(components.count == 1 ? "Fit component to slot" : "Fit \(components.count) components to their slots",
@@ -70,6 +73,38 @@ struct MultiInspector: View {
                 .popover(isPresented: $showScale, arrowEdge: .leading) { groupScalePopover }
         }
         .disabled(!skin.isEditable)
+    }
+
+    private var createComponentButton: some View {
+        let problem = model.createComponentProblem(for: nodes)
+        return Button { componentName = ""; creating = true } label: { Label("Create component…", systemImage: "rectangle.3.group") }
+            .buttonStyle(.bordered)
+            .disabled(problem != nil)
+            .help(problem ?? "Make these widgets one component of your own, for example a button with its value. Then duplicate it and rename the copies")
+            .popover(isPresented: $creating, arrowEdge: .leading) {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Create component").font(.headline)
+                    Text("The selected widgets become one component. Duplicate it afterwards and give each copy its own name and parameter. They share one design.")
+                        .font(.caption).foregroundStyle(.secondary).frame(width: 280, alignment: .leading)
+                    TextField("Name, for example B1", text: $componentName)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(create)
+                    HStack {
+                        Spacer()
+                        Button("Cancel", role: .cancel) { creating = false }
+                        Button("Create", action: create)
+                            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                            .disabled(componentName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+                .padding(14)
+            }
+    }
+
+    private func create() {
+        guard !componentName.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        creating = false
+        if let id = model.createComponent(named: componentName, from: nodes) { skin.selection = [id] }
     }
 
     /// "Interval 2 (5 parts)" for one component, else how many controls and components are selected.

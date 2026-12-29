@@ -1,0 +1,85 @@
+//
+//  AppModel+CreateComponent.swift
+//  MPC UI Studio
+//
+//  Create a component of your own inside the skin: the selected widgets (say a button and its value label)
+//  become one shared definition, and the page gets a single named instance of it, bound to the parameter the
+//  widgets used. Duplicate the instance, rename it (B1, B2, …) and bind each copy to its own parameter; they all
+//  share the definition, so restyling one restyles every copy.
+//
+
+import CoreGraphics
+import Foundation
+
+extension AppModel {
+
+    /// Why the selection cannot become a component, or nil when it can.
+    func createComponentProblem(for nodes: [SceneNode]) -> String? {
+        guard let skin, skin.isEditable else { return "This skin is read-only." }
+        let usable = nodes.filter { $0.depth == 0 && $0.boundsKind == "Absolute" && !$0.isImported }
+        if usable.isEmpty { return "Select widgets that sit directly on the page." }
+        return nil
+    }
+
+    /// Turn `nodes` into a shared component called `name` and put one instance of it where they were.
+    /// One undo step. Returns the instance's id, or nil with `lastError` set.
+    @discardableResult
+    func createComponent(named rawName: String, from nodes: [SceneNode]) -> String? {
+        let name = rawName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let skin, !name.isEmpty else { return nil }
+        if let problem = createComponentProblem(for: nodes) { lastError = problem; return nil }
+        let usable = nodes.filter { $0.depth == 0 && $0.boundsKind == "Absolute" && !$0.isImported }
+            .sorted { Self.listIndex($0) < Self.listIndex($1) }
+        let union = usable.dropFirst().reduce(usable[0].rect) { $0.union($1.rect) }
+
+        // The parameter the widgets share becomes the component's own "Data"; the instance supplies it.
+        let primary = usable.compactMap { $0.handle.flatMap(ParameterTable.parameterIndex(of:)) }.first
+
+        var parts: [JSON] = []
+        for node in usable {
+            guard var entry = skin.entry(at: node.path) else { continue }
+            ComponentCapture.setBounds(node.rect.offsetBy(dx: -union.minX, dy: -union.minY), on: &entry)
+            if let primary, entry["handle remapping"]?["map"]?.arrayValue?.contains(where: {
+                $0["key"]?.stringValue == "Data" && $0["value"]?.stringValue == "Parameter \(primary)"
+            }) == true {
+                // Inside the definition the widget reads "Data" straight from its instance.
+                entry.setValue(.array([]), at: [.key("handle remapping"), .key("map")])
+            }
+            parts.append(entry)
+        }
+        guard !parts.isEmpty else { return nil }
+
+        let taken = Set(skin.tui["pageData"].map(SkinScene.localDefinitions)?.keys.map { $0 } ?? [])
+        let base = name.map { $0.isLetter || $0.isNumber ? String($0) : "_" }.joined()
+        var key = base
+        var n = 2
+        while taken.contains(key) { key = "\(base)_\(n)"; n += 1 }
+
+        let none = JSON.object(JSONObject(pairs: [("version", .int(1)), ("colour", .string("0")), ("image", .string(""))]))
+        let definition = JSON.object(JSONObject(pairs: [
+            ("version", .int(2)), ("actions", .array([])),
+            ("backgroundData", .object(JSONObject(pairs: [("version", .int(1)), ("focussed", none), ("unfocussed", none)]))),
+            ("ignoreMousePresses", .bool(false)), ("disableCoarseDataWheel", .bool(false)),
+            ("componentsData", .array(parts))
+        ]))
+        let instance = EntryBuilder.entry(
+            name: name, type: key,
+            data: .object(JSONObject(pairs: [("version", .int(1)), ("handleName", .string("Data"))])),
+            rect: union, parameter: primary)
+        let generated = GeneratedComponent(
+            entries: [instance],
+            definitions: [.object(JSONObject(pairs: [("key", .string(key)), ("value", definition)]))],
+            bounds: union)
+        guard skin.addComponent(generated, replacingEntries: usable) else {
+            lastError = "The page changed while you were naming the component. Select the widgets again."
+            return nil
+        }
+        statusMessage = "Created component “\(name)”. Duplicate it and rename the copies; each keeps its own parameter"
+        return skin.currentTab?.nodes.first { $0.depth == 0 && $0.type == key }?.id
+    }
+
+    private static func listIndex(_ node: SceneNode) -> Int {
+        if case .index(let i)? = node.path.last { return i }
+        return 0
+    }
+}

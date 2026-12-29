@@ -80,9 +80,13 @@ struct ComponentLibraryTests {
         options.parameter = 1
         options.captions = ["Triangle", "Sawtooth", "Square"]
         let component = try #require(item.make(.inkOnPaper, options))
-        #expect(component.entries.count == 3)
+        // Three buttons, plus the name and value labels above and below them.
+        #expect(component.entries.count == 5)
+        let buttons = component.entries.filter { $0["componentData"]?["type"]?.stringValue == "Button" }
+        #expect(buttons.count == 3)
+        #expect(component.entries.filter { $0["componentData"]?["type"]?.stringValue == "Label" }.count == 2)
         // Buttons form a radio group of three, numbered 0...2, all on one parameter.
-        for (i, entry) in component.entries.enumerated() {
+        for (i, entry) in buttons.enumerated() {
             let data = try #require(entry["componentData"]?["data"])
             #expect(data["buttonId"]?.intValue == i)
             #expect(data["numButtonsInGroup"]?.intValue == 3)
@@ -144,10 +148,12 @@ struct SkinEditingTests {
         options.parameter = 2
         options.origin = CGPoint(x: 100, y: 100)
         doc.addComponent(try #require(item.make(.inkOnPaper, options)))
-        let id = try #require(doc.currentTab?.nodes.first?.id)
+        let button = try #require(doc.currentTab?.nodes.first { $0.type == "Button" })
+        let id = button.id
+        let start = button.rect.origin   // below the name label
 
         doc.move(ids: [id], by: CGSize(width: 10, height: -20))
-        #expect(doc.node(id: id)?.rect.origin == CGPoint(x: 110, y: 80))
+        #expect(doc.node(id: id)?.rect.origin == CGPoint(x: start.x + 10, y: start.y - 20))
 
         doc.setRect(id: id, to: CGRect(x: 50, y: 60, width: 200, height: 70))
         #expect(doc.node(id: id)?.rect == CGRect(x: 50, y: 60, width: 200, height: 70))
@@ -177,11 +183,13 @@ struct SkinEditingTests {
         var options = LibraryOptions()
         options.parameter = 0
         doc.addComponent(try #require(item.make(.inkOnPaper, options)))
-        let id = try #require(doc.currentTab?.nodes.first?.id)
+        let id = try #require(doc.currentTab?.nodes.first { $0.type == "Button" }?.id)
+        let before = try #require(doc.currentTab?.nodes.count)
         doc.duplicate(ids: [id])
-        #expect(doc.currentTab?.nodes.count == 2)
+        let duplicated = try #require(doc.currentTab?.nodes.count)
+        #expect(duplicated > before)
         doc.delete(ids: doc.selection)
-        #expect(doc.currentTab?.nodes.count == 1)
+        #expect(doc.currentTab?.nodes.count == before)
     }
 
     @Test func blankSkinWritesAParseableTUI() throws {
