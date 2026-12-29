@@ -27,6 +27,8 @@ nonisolated struct SavedComponent: Identifiable, Equatable, Sendable {
     var source: String
     var size: CGSize
     var folder: URL
+    /// What it is, for grouping the list: "Knobs", "Buttons", "Groups" (several kinds together) and so on.
+    var kind: String = "Groups"
 }
 
 enum ComponentStoreError: LocalizedError {
@@ -161,7 +163,27 @@ final class ComponentStore {
             name: json["name"]?.stringValue ?? folder.lastPathComponent,
             source: json["source"]?.stringValue ?? "",
             size: CGSize(width: json["width"]?.doubleValue ?? 0, height: json["height"]?.doubleValue ?? 0),
-            folder: folder)
+            folder: folder,
+            kind: kind(of: json["entries"]?.arrayValue ?? []))
+    }
+
+    /// The kind a saved component is listed under, from the widgets in it. Names, text and pictures that sit
+    /// around a control do not count; two different controls together make a "Group".
+    static func kind(of entries: [JSON]) -> String {
+        let categories = entries.map {
+            WidgetCategory.of(type: $0["componentData"]?["type"]?.stringValue ?? "", isContainer: false)
+        }
+        let controls = Set(categories.filter { $0 != .label && $0 != .image })
+        if controls.count > 1 { return "Groups" }
+        switch controls.first {
+        case .knob: return "Knobs"
+        case .slider: return "Sliders & faders"
+        case .button: return "Buttons"
+        case .overlay: return "Overlays"
+        case .display: return "Displays"
+        case .other, .container, .label, .image: return "Other"
+        case nil: return categories.contains(.label) ? "Text" : "Pictures"
+        }
     }
 
     // MARK: Save

@@ -134,6 +134,7 @@ struct ComponentsPanel: View {
             .background(selected ? Color.accentColor.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 6))
             .contentShape(Rectangle())
             .onTapGesture { skin.selection = [node.id] }
+            .help(node.name)
         }
     }
 }
@@ -191,6 +192,7 @@ struct LayersPanel: View {
                 List(selection: Binding(get: { skin.selection }, set: { skin.selection = skin.selection(after: $0, from: skin.selection) })) {
                     ForEach(ordered(tab.nodes)) { node in
                         row(node).tag(node.id)
+                            .help("\(node.name) · \(node.type)")
                             .contextMenu {
                                 if node.depth == 0, !node.isImported {
                                     Button("Select All Like This") { skin.selectAllLike(node) }

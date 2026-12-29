@@ -20,6 +20,9 @@ struct StudioView: View {
     @State private var playState = PlayState()
     @State private var rightTab: RightTab
     @State private var showInspector = true
+    /// Widths of the two left-hand panels; dragged by hand and remembered.
+    @AppStorage("studio.componentsWidth") private var componentsWidth = 230.0
+    @AppStorage("studio.layersWidth") private var layersWidth = 240.0
     @State private var canvasSize: CGSize = .zero
     /// Set once you zoom by hand; until then the page is fitted to the window whenever the window changes.
     @State private var zoomedByHand = false
@@ -150,17 +153,17 @@ struct StudioView: View {
                 ComponentsPanel(skin: skin)
             }
             .padding(12)
-            .frame(width: 230)
+            .frame(width: componentsWidth)
             .background(.background.secondary.opacity(0.5))
 
-            Divider()
+            PanelResizeHandle(width: $componentsWidth, range: 180...560, normal: 230)
 
             LayersPanel(skin: skin)
                 .padding(12)
-                .frame(width: 240)
+                .frame(width: layersWidth)
                 .background(.background.secondary.opacity(0.5))
 
-            Divider()
+            PanelResizeHandle(width: $layersWidth, range: 200...600, normal: 240)
 
             // Centre: canvas
             VStack(spacing: 0) {

@@ -224,6 +224,28 @@ nonisolated enum ComponentLibrary {
 
     // MARK: Buttons & radio
 
+    /// Height of the name and value rows above and below a button, so a button shows what it is and what it is set to.
+    private static let captionHeight: CGFloat = 34
+
+    /// A Name label above and a Value label below a button group of `width`, bound to the same parameter.
+    private static func buttonCaptions(theme: Theme, origin: CGPoint, width: CGFloat, buttonHeight: CGFloat, parameter: Int?) -> [JSON] {
+        func caption(_ kind: String, y: CGFloat, size: Double, colour: RGBA, style: String) -> JSON {
+            let data = JSON.object(JSONObject(pairs: [
+                ("version", .int(1)),
+                ("textStyle", EntryBuilder.textStyle(size: size, colour: colour, style: style,
+                                                      textCase: kind == "Name" ? "Upper Case" : "Original")),
+                ("type", .string(kind)), ("handleName", .string("Data"))
+            ]))
+            return EntryBuilder.entry(name: kind == "Name" ? "Button name" : "Button value", type: "Label", data: data,
+                                      rect: CGRect(x: origin.x, y: y, width: width, height: captionHeight),
+                                      parameter: parameter, focusable: false)
+        }
+        return [
+            caption("Name", y: origin.y, size: 24, colour: theme.textMuted, style: "SemiBold"),
+            caption("Value", y: origin.y + captionHeight + buttonHeight, size: 28, colour: theme.text, style: "Bold")
+        ]
+    }
+
     private static var buttonItems: [LibraryItem] {
         let toggle = LibraryItem(
             id: "toggle-lamp", title: "Lamp Toggle", subtitle: "Pill with an LED; for on/off parameters",
@@ -235,15 +257,16 @@ nonisolated enum ComponentLibrary {
                       let off = AssetRenderer.png(AssetRenderer.lampButton(theme: theme, size: size, on: false, caption: caption)) else { return nil }
                 let tag = "\(slug(theme))-\(caption ?? "")"
                 let onPath = "studio/lamp-on-\(tag).png", offPath = "studio/lamp-off-\(tag).png"
-                let rect = CGRect(origin: options.origin, size: size)
+                let rect = CGRect(x: options.origin.x, y: options.origin.y + captionHeight, width: size.width, height: size.height)
                 let data = JSON.object(JSONObject(pairs: [
                     ("version", .int(2)), ("onImage", .string(onPath)), ("offImage", .string(offPath)),
                     ("buttonId", .int(1)), ("numButtonsInGroup", .int(1)), ("handleName", .string("Data")),
                     ("gestureBehaviour", .string("Instant"))
                 ]))
+                let captions = buttonCaptions(theme: theme, origin: options.origin, width: size.width, buttonHeight: size.height, parameter: options.parameter)
                 return GeneratedComponent(assets: [onPath: on, offPath: off],
-                                          entries: [EntryBuilder.entry(name: "Lamp toggle", type: "Button", data: data, rect: rect, parameter: options.parameter)],
-                                          bounds: rect)
+                                          entries: [EntryBuilder.entry(name: "Lamp toggle", type: "Button", data: data, rect: rect, parameter: options.parameter)] + captions,
+                                          bounds: CGRect(origin: options.origin, size: CGSize(width: size.width, height: size.height + captionHeight * 2)))
             },
             preview: { theme in AssetRenderer.lampButton(theme: theme, size: CGSize(width: 136, height: 64), on: true, caption: "FX") })
 
@@ -268,7 +291,7 @@ nonisolated enum ComponentLibrary {
                               let off = AssetRenderer.png(AssetRenderer.segmentButton(theme: theme, size: size, caption: captions[i], on: false, position: position)) else { return nil }
                         let onPath = "studio/seg-on-\(tag).png", offPath = "studio/seg-off-\(tag).png"
                         assets[onPath] = on; assets[offPath] = off
-                        let rect = CGRect(x: options.origin.x + CGFloat(i) * size.width, y: options.origin.y, width: size.width, height: size.height)
+                        let rect = CGRect(x: options.origin.x + CGFloat(i) * size.width, y: options.origin.y + captionHeight, width: size.width, height: size.height)
                         let data = JSON.object(JSONObject(pairs: [
                             ("version", .int(2)), ("onImage", .string(onPath)), ("offImage", .string(offPath)),
                             ("buttonId", .int(i)), ("numButtonsInGroup", .int(count)), ("handleName", .string("Data")),
@@ -284,8 +307,10 @@ nonisolated enum ComponentLibrary {
                             ("value", .array(options.fullNames.map { .string($0) }))
                         ])))
                     }
+                    let groupWidth = size.width * CGFloat(count)
+                    entries += buttonCaptions(theme: theme, origin: options.origin, width: groupWidth, buttonHeight: size.height, parameter: options.parameter)
                     return GeneratedComponent(assets: assets, entries: entries, replacementStrings: replacements,
-                                              bounds: CGRect(x: options.origin.x, y: options.origin.y, width: size.width * CGFloat(count), height: size.height))
+                                              bounds: CGRect(x: options.origin.x, y: options.origin.y, width: groupWidth, height: size.height + captionHeight * 2))
                 },
                 preview: { theme in
                     let labels = ["Sin", "Saw", "Sqr", "Pul"].prefix(count)
