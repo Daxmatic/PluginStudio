@@ -73,6 +73,13 @@ extension AppModel {
                                                 mpeOriginals: mpeOriginals)
             images.invalidate()
             statusMessage = "\(style.title): \(report.summary)"
+            if let project = projectURL, tabs.count == skin.tabs.count {
+                // The Sounds mode tile and Track Edit icon follow the style (only ones Plugin Studio drew itself).
+                Task {
+                    let lines = await BrowserImages.make(project: project, style: style, tc: toolchain, remake: true)
+                    if let first = lines.first { statusMessage = (statusMessage ?? "") + " · " + first.replacingOccurrences(of: "Plugin Studio: ", with: "") }
+                }
+            }
             if !report.missing.isEmpty {
                 lastError = "Some \(style.title) widgets are not in My Components (\(report.missing.joined(separator: ", "))). Install the style pack again with Download Styles in Library > Styles."
             }

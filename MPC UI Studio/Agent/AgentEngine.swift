@@ -87,6 +87,9 @@ nonisolated enum AgentBrief {
         - Radio-button (segment) labels are at most three displayed characters. Where no clear, unique three-character form \
         exists, or there are five or more options, use a knob with `"overlay": "menu"` instead.
         - Every floatParam, logParam and intParam declares its unit explicitly (pass "" for a genuinely unitless value).
+        - Every instrument project always ships `browser_images/soundsmode.png` (270x110, the Sounds mode tile) and \
+        `browser_images/trackedit.png` (64x64, the Track Edit icon), drawn in the plugin's own look with its name. Create them with \
+        the SDK's tools/make_tile.py and re-run it after a restyle so they match the UI. A build is not finished without them.
         - Do not call a plugin done until the SDK's build, host_sim test and validate steps pass.
         - The visual design is finished in Plugin Studio's editor: generate a clean ui.json that follows the SDK's UI guidance, \
         and leave custom skinning to the editor unless the user asks otherwise.

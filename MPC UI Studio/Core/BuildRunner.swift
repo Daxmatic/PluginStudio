@@ -109,6 +109,7 @@ final class BuildRunner {
         steps[i].state = .running
         steps[i].log = []
         if kind == .build, let lines = beforeBuild?(project) { steps[i].log += lines }
+        if kind == .build { steps[i].log += await BrowserImages.make(project: project, style: nil, tc: tc, remake: false) }
 
         if kind == .params { return await runParameterCheck(project: project, tc: tc, step: i) }
 
