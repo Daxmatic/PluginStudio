@@ -34,4 +34,4 @@
 - **Settings… (⌘,)** in the app menu opens the Setup screen.
 
 ### Not yet tried on hardware
-The Presets tab, the envelope and readouts, and the new buttons have not been tried on a real MPC.
+The ADSR envelope has been tested on an MPC Live III. The Presets tab and the new buttons have not been tried on a real MPC.
