@@ -118,7 +118,7 @@ nonisolated extension ComponentLibrary {
             assets: [fieldPath: field, groovePath: groove, thumbPath: thumb],
             entries: [combo, grooveEntry, slider], replacementStrings: replacements,
             definitions: [definitionPair(controlKey, controlDefinition),
-                          definitionPair(overlayKey, overlayDefinition(menu: true, bipolar: false))],
+                          definitionPair(overlayKey, overlayDefinition(menu: true, bipolar: false, background: theme.page.withAlpha(1).argbString))],
             bounds: CGRect(origin: origin, size: size))
     }
 

@@ -553,6 +553,46 @@ struct StepperComponentTests {
         #expect(doc.entry(at: path)?["componentData"]?["data"]?["handleName"]?.stringValue == "Data")
     }
 
+    @Test func theComboboxOpensTheSDKMenuOverlay() throws {
+        let made = try stepper()
+        let keys = made.definitions.compactMap { $0["key"]?.stringValue }
+        #expect(keys.contains("menu overlay"))
+        #expect(!keys.contains("studio menu overlay"))
+        let overlay = try #require(made.definitions.first { $0["key"]?.stringValue == "menu overlay" }?["value"])
+        let widget = try #require(overlay["componentsData"]?.arrayValue?.first)
+        #expect(widget["componentData"]?["type"]?.stringValue == "MenuOverlay")
+        #expect(widget["bounds"]?["acceptsHWFocus"]?.stringValue == "No")
+        #expect(overlay["backgroundData"]?["focussed"]?["colour"]?.stringValue?.hasPrefix("ff") == true)
+    }
+
+    @Test func skinsWithTheOldStudioMenuOverlayAreMovedToTheSDKOne() throws {
+        let made = try stepper()
+        let doc = SkinDocument.blank(in: temp("legacy-menu"))
+        try AssetWriter.write(made.assets, into: doc.folder)
+        doc.addComponent(made)
+        // Make it look like an earlier version: the overlay under the studio name, opened by that name.
+        doc.edit { tree in
+            let path: JSONPath = [.key("pageData"), .key("componentDefinitions"), .key("localComponentDefinitions")]
+            var defs = tree.value(at: path)?.arrayValue ?? []
+            for i in defs.indices where defs[i]["key"]?.stringValue == "menu overlay" {
+                defs[i].setValue(.string("studio menu overlay"), at: [.key("key")])
+            }
+            for i in defs.indices {
+                let text = JSONWriter.string(defs[i]).replacingOccurrences(of: "\"additionalData\": \"menu overlay\"",
+                                                                            with: "\"additionalData\": \"studio menu overlay\"")
+                defs[i] = try! JSONParser.parse(text)
+            }
+            tree.setValue(.array(defs), at: path)
+        }
+        #expect(doc.usesLegacyMenuOverlay)
+        #expect(doc.repairComboboxHandles() == 1)
+        #expect(!doc.usesLegacyMenuOverlay)
+        let text = JSONWriter.string(doc.tui)
+        #expect(!text.contains("studio menu overlay"))
+        #expect(text.contains("\"additionalData\": \"menu overlay\""))
+        #expect(doc.repairComboboxHandles() == 0)
+    }
+
     @Test func menuControlsAreMadeAndRepairedWithTheDataHandle() throws {
         let item = try #require(ComponentLibrary.items.first { $0.id == "overlay-menu" })
         var o = LibraryOptions(); o.parameter = 3; o.fullNames = ["A", "B"]

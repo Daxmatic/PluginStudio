@@ -297,13 +297,22 @@ final class ComponentStore {
         // whose name is taken by a different one so existing widgets are never changed.
         let storedDefinitions = (json["definitions"]?.arrayValue ?? []).compactMap { pair -> (key: String, value: JSON)? in
             guard let key = pair["key"]?.stringValue, let value = pair["value"] else { return nil }
+            // Saved before the fix: the studio menu overlay becomes the SDK's "menu overlay".
+            if key == ComponentLibrary.legacyMenuOverlayKey {
+                return (ComponentLibrary.menuOverlayKey, ComponentLibrary.overlayDefinition(menu: true, bipolar: false))
+            }
             return (key, ComponentCapture.rewrite(value, using: table))
         }
         let existingDefinitions = skin.tui["pageData"].map(SkinScene.localDefinitions)?.mapValues(\.value) ?? [:]
         var finalDefinitions: [String: JSON] = existingDefinitions
         var renames: [String: String] = [:]
+        if storedDefinitions.contains(where: { $0.key == ComponentLibrary.menuOverlayKey }) {
+            renames[ComponentLibrary.legacyMenuOverlayKey] = ComponentLibrary.menuOverlayKey
+        }
         var additions: [(key: String, value: JSON)] = []
         for (key, value) in storedDefinitions {
+            // Every menu overlay lists the same choices: share the skin's own instead of adding a renamed copy.
+            if key == ComponentLibrary.menuOverlayKey, existingDefinitions[key] != nil { continue }
             var name = key
             var attempt = 0
             while let taken = finalDefinitions[name], taken != value {

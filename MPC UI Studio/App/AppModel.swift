@@ -102,7 +102,7 @@ final class AppModel {
     /// Put the combobox with slider in My Components once, so it can be inserted from there as well as from
     /// the Library. It is saved bound to parameter 1; inserting rebinds it.
     func seedBuiltInComponents() {
-        let key = "seededComboSliderComponentV8"
+        let key = "seededComboSliderComponentV9"
         let name = "Combobox + slider"
         guard !UserDefaults.standard.bool(forKey: key),
               let item = ComponentLibrary.items.first(where: { $0.id == "combobox-slider" }) else { return }
@@ -184,7 +184,7 @@ final class AppModel {
         do {
             newSkin = try SkinDocument.open(url)
             if let repaired = newSkin?.repairComboboxHandles(), repaired > 0 {
-                opened.append("repaired \(repaired) control\(repaired == 1 ? "" : "s") that were hidden")
+                opened.append("repaired \(repaired) control\(repaired == 1 ? "" : "s")")
             }
             opened.append("\(newSkin?.tabs.count ?? 0)-tab skin")
         } catch SkinError.notFound {

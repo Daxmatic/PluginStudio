@@ -24,8 +24,9 @@ extension AppModel {
     /// Every style gets its own Combobox widget in My Components ("<Style> - Combobox"), drawn from the style's colours.
     /// The other widgets come from the style export; this one is generated, so it is made here when missing.
     func ensureStyleComboboxes() {
-        // Style comboboxes saved before the handle fix carry "Invalid": make them again once.
-        let key = "styleComboboxesV2"
+        // Style comboboxes saved before the handle fix carry "Invalid", and before V3 their own menu overlay
+        // (empty on the MPC): make them again once.
+        let key = "styleComboboxesV3"
         if !UserDefaults.standard.bool(forKey: key) {
             for old in components.components where old.name.hasSuffix(" - \(StyleKind.combobox.label)") { components.delete(old) }
             UserDefaults.standard.set(true, forKey: key)

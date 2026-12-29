@@ -128,13 +128,50 @@ extension SkinDocument {
                 if entry(at: node.path)?["componentData"]?["data"]?["handleName"]?.stringValue == "Invalid" { paths.append(node.path) }
             }
         }
-        guard !paths.isEmpty else { return 0 }
+        let legacyMenu = usesLegacyMenuOverlay
+        guard !paths.isEmpty || legacyMenu else { return 0 }
         edit { tree in
             for path in paths {
                 tree.setValue(.string("Data"), at: path + [.key("componentData"), .key("data"), .key("handleName")])
             }
+            if legacyMenu { SkinDocument.moveToSDKMenuOverlay(&tree) }
         }
-        return paths.count
+        return paths.count + (legacyMenu ? 1 : 0)
+    }
+
+    /// Opens the old "studio menu overlay", whose list stayed empty on the MPC.
+    var usesLegacyMenuOverlay: Bool {
+        SkinScene.localDefinitions(tui["pageData"] ?? .null)[ComponentLibrary.legacyMenuOverlayKey] != nil
+    }
+
+    /// Point every "Show Overlay" at the SDK's "menu overlay" instead of the studio one, add that overlay when the
+    /// skin has none, and drop the studio one.
+    nonisolated static func moveToSDKMenuOverlay(_ tree: inout JSON) {
+        let old = ComponentLibrary.legacyMenuOverlayKey, new = ComponentLibrary.menuOverlayKey
+        func repoint(_ json: JSON) -> JSON {
+            switch json {
+            case .array(let items): return .array(items.map(repoint))
+            case .object(var object):
+                if object.members.contains(where: { $0.key == "handler" && $0.value.stringValue == "Show Overlay" }),
+                   let i = object.members.firstIndex(where: { $0.key == "additionalData" && $0.value.stringValue == old }) {
+                    object.members[i].value = .string(new)
+                }
+                for i in object.members.indices { object.members[i].value = repoint(object.members[i].value) }
+                return .object(object)
+            default: return json
+            }
+        }
+        tree = repoint(tree)
+        let path: JSONPath = [.key("pageData"), .key("componentDefinitions"), .key("localComponentDefinitions")]
+        guard var defs = tree.value(at: path)?.arrayValue else { return }
+        let background = tree.value(at: [.key("pageData"), .key("tabs"), .index(0), .key("componentDefinition"),
+                                         .key("backgroundData"), .key("unfocussed"), .key("colour")])?.stringValue
+        defs.removeAll { $0["key"]?.stringValue == old }
+        if !defs.contains(where: { $0["key"]?.stringValue == new }) {
+            let colour = background.flatMap { $0.count == 8 ? "ff" + $0.suffix(6) : nil } ?? "ff000000"
+            defs.append(ComponentLibrary.definitionPair(new, ComponentLibrary.overlayDefinition(menu: true, bipolar: false, background: colour)))
+        }
+        tree.setValue(.array(defs), at: path)
     }
 }
 

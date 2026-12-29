@@ -118,20 +118,27 @@ nonisolated extension ComponentLibrary {
             assets: [stripPath: png], entries: [container], replacementStrings: replacements,
             definitions: [
                 definitionPair(controlKey, controlDefinition),
-                definitionPair(overlayKey, overlayDefinition(menu: menu, bipolar: options.bipolar))
+                definitionPair(overlayKey, overlayDefinition(menu: menu, bipolar: options.bipolar, background: theme.page.withAlpha(1).argbString))
             ],
             bounds: rect)
     }
 
     // MARK: Definitions
 
+    /// The menu uses the SDK's own name, "menu overlay": the MPC desktop shows no other overlay, and a skin that
+    /// already has one (every SDK skin does) shares it.
+    static let menuOverlayKey = "menu overlay"
+    /// The name earlier versions used for the menu overlay; its list stayed empty on the MPC.
+    static let legacyMenuOverlayKey = "studio menu overlay"
+
     static func overlayDefinitionKey(menu: Bool, bipolar: Bool) -> String {
-        menu ? "studio menu overlay" : (bipolar ? "studio knob overlay bipolar" : "studio knob overlay")
+        menu ? menuOverlayKey : (bipolar ? "studio knob overlay bipolar" : "studio knob overlay")
     }
 
-    /// The full-screen overlay: transparent, click-through background and one overlay widget.
+    /// The full-screen overlay and its one overlay widget. The menu matches the SDK's exactly (an opaque page-colour
+    /// background, the widget not taking hardware focus); the knob overlay stays transparent and click-through.
     /// The overlay widget keeps its two consecutive "version" keys (docs §1.8).
-    static func overlayDefinition(menu: Bool, bipolar: Bool) -> JSON {
+    static func overlayDefinition(menu: Bool, bipolar: Bool, background: String = "ff000000") -> JSON {
         let focusLost = JSON.array([.object(JSONObject(pairs: [
             ("version", .int(1)), ("onAction", .string("Focus Lost")), ("handler", .string("Focus Lost")),
             ("handleName", .string("Focus Lost")), ("additionalData", .string(""))
@@ -152,10 +159,10 @@ nonisolated extension ComponentLibrary {
         }
         let widget = EntryBuilder.entry(
             name: "overlay", type: menu ? "MenuOverlay" : "KnobOverlay", data: data,
-            rect: CGRect(x: 0, y: 0, width: 1280, height: 800), parameter: nil, focusable: true)
+            rect: CGRect(x: 0, y: 0, width: 1280, height: 800), parameter: nil, focusable: !menu)
         return .object(JSONObject(pairs: [
             ("version", .int(2)), ("actions", .array([])),
-            ("backgroundData", transparentBackground()),
+            ("backgroundData", menu ? solidBackground(background) : transparentBackground()),
             ("ignoreMousePresses", .bool(true)), ("disableCoarseDataWheel", .bool(false)),
             ("componentsData", .array([widget]))
         ]))
@@ -170,6 +177,11 @@ nonisolated extension ComponentLibrary {
             ("version", .int(1)), ("onAction", .string(trigger)), ("handler", .string(handler)),
             ("handleName", .string("Data")), ("additionalData", .string(additional))
         ]))
+    }
+
+    static func solidBackground(_ argb: String) -> JSON {
+        let state = JSON.object(JSONObject(pairs: [("version", .int(1)), ("colour", .string(argb)), ("image", .string(""))]))
+        return .object(JSONObject(pairs: [("version", .int(1)), ("focussed", state), ("unfocussed", state)]))
     }
 
     static func transparentBackground() -> JSON {
