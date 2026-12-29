@@ -12,6 +12,7 @@ struct NodeInspector: View {
     let skin: SkinDocument
     let node: SceneNode
     @State private var showSwap = false
+    @State private var definitionName = ""
     @State private var showScale = false
     @State private var showEverywhere = false
     @State private var showRaw = false
@@ -74,6 +75,7 @@ struct NodeInspector: View {
     }
 
     private var header: some View {
+        VStack(alignment: .leading, spacing: 8) {
         HStack(spacing: 10) {
             Image(systemName: node.category.symbol).font(.title2).foregroundStyle(.tint)
             VStack(alignment: .leading, spacing: 2) {
@@ -82,6 +84,27 @@ struct NodeInspector: View {
                 Text(node.isContainer ? "Component · \(node.type)" : node.type).font(.caption).foregroundStyle(.secondary)
             }
         }
+        // The shared component's own name (what Layers shows after "component ·"). Changing it renames it for every copy.
+        if node.depth == 0, node.isContainer, !node.isImported, skin.definitionKeys.contains(node.type) {
+            HStack(spacing: 6) {
+                Text("Component").font(.caption).foregroundStyle(.secondary)
+                TextField("Component name", text: $definitionName)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(applyDefinitionName)
+                Button("Rename", action: applyDefinitionName)
+                    .disabled(!skin.canNameDefinition(definitionName, replacing: node.type) || definitionName.trimmingCharacters(in: .whitespaces) == node.type)
+                    .help("Rename the shared component for every copy of it. The name must not be used by another component")
+            }
+            .onAppear { definitionName = node.type }
+            .onChange(of: node.type) { definitionName = node.type }
+        }
+        }
+    }
+
+    private func applyDefinitionName() {
+        let target = definitionName.trimmingCharacters(in: .whitespaces)
+        guard skin.renameDefinition(node.type, to: target) else { return }
+        model.statusMessage = "Renamed the component to “\(target)”"
     }
 
     /// The first widget inside this component.

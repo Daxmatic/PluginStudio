@@ -90,3 +90,32 @@ struct ComponentMoveTests {
         }
     }
 }
+
+@MainActor
+struct DefinitionRenameTests {
+    @Test func renamingAComponentChangesItsDefinitionAndEveryCopy() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "mpcstudio-rename-\(UUID().uuidString)")
+        let skin = SkinDocument.blank(in: folder)
+        var options = LibraryOptions()
+        options.parameter = 3
+        let item = try #require(ComponentLibrary.items.first { $0.id == "toggle-lamp" })
+        let made = try #require(item.make(.inkOnPaper, options))
+        try AssetWriter.write(made.assets, into: folder)
+        skin.addComponent(made)
+        let model = AppModel()
+        model.setPreviewSkin(skin, folder: folder)
+        let parts = try #require(skin.currentTab?.nodes.filter { $0.depth == 0 })
+        let id = try #require(model.createComponent(named: "b1", from: parts))
+        skin.duplicate(ids: [id])
+        #expect(skin.currentTab?.nodes.filter { $0.depth == 0 && $0.type == "b1" }.count == 2)
+
+        #expect(skin.renameDefinition("b1", to: "Pad"))
+        let tops = try #require(skin.currentTab?.nodes.filter { $0.depth == 0 })
+        #expect(tops.allSatisfy { $0.type == "Pad" })
+        #expect(skin.definitionKeys.contains("Pad") && !skin.definitionKeys.contains("b1"))
+        // The parts still resolve through the renamed definition.
+        #expect(skin.currentTab?.nodes.filter { $0.depth == 1 }.count == 6)
+        // A taken name is refused.
+        #expect(!skin.canNameDefinition("Pad", replacing: "other"))
+    }
+}
