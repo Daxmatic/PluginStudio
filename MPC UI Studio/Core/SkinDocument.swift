@@ -413,7 +413,10 @@ final class SkinDocument {
     }
 
     /// PNG files in the skin folder (for the asset picker).
-    func availableImages() -> [String] {
+    func availableImages() -> [String] { Self.images(in: folder) }
+
+    /// Pictures in a skin folder, as the paths widgets use ("studio/knob.png"), sorted.
+    nonisolated static func images(in folder: URL) -> [String] {
         let fm = FileManager.default
         guard let items = fm.enumerator(at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return [] }
         var names: [String] = []

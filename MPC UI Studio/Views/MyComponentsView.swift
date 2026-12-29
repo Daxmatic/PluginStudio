@@ -125,7 +125,8 @@ struct SavedComponentCard: View {
         .buttonStyle(.plain)
         .help("Insert “\(component.name)” into the skin. Right-click for rename and delete")
         .task(id: component) {
-            thumbnail = store.thumbnail(for: component)
+            thumbnail = store.cachedThumbnail(for: component)
+            if thumbnail == nil { thumbnail = await store.loadThumbnail(for: component) }
         }
     }
 }

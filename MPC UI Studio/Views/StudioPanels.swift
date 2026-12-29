@@ -216,9 +216,18 @@ struct IssuesPanel: View {
     @Environment(AppModel.self) private var model
     let skin: SkinDocument
     @State private var confirmRemoveUnconfirmed = false
+    /// The checks of the page on screen. Linting reads picture files, so it runs when the skin, the page or the
+    /// stage limits change, not on every redraw of the panel.
+    @State private var issues: [LintIssue] = []
+
+    /// Everything the checks depend on.
+    private struct LintInputs: Equatable {
+        var revision: Int
+        var page: Int
+        var stage: StageReadability
+    }
 
     var body: some View {
-        let issues = skin.currentTab.map { SkinLinter.lint(tab: $0, folder: skin.folder, file: skin.file, stage: model.stage, params: skin.params) } ?? []
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Design checks").font(.headline)
@@ -257,6 +266,13 @@ struct IssuesPanel: View {
                 .help("Select the widget this message is about")
             }
         }
+        .task(id: LintInputs(revision: skin.revision, page: skin.currentTabIndex, stage: model.stage)) { lint() }
+    }
+
+    private func lint() {
+        issues = skin.currentTab.map {
+            SkinLinter.lint(tab: $0, folder: skin.folder, file: skin.file, stage: model.stage, params: skin.params)
+        } ?? []
     }
 
     /// Offered when the skin uses widgets the SDK lists as less tested: if the MPC cannot read one,

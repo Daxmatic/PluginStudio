@@ -137,6 +137,8 @@ final class ComponentStore {
 
     private(set) var components: [SavedComponent] = []
     let root: URL
+    /// Card thumbnails, so scrolling the grid doesn't redraw them. Checked against the component, so a changed one is drawn again.
+    @ObservationIgnored private var thumbnailCache: [SavedComponent.ID: (component: SavedComponent, image: CGImage)] = [:]
 
     init(root: URL? = nil) {
         let base = root ?? AppSupport.directory.appending(path: "Components", directoryHint: .isDirectory)
@@ -342,6 +344,29 @@ final class ComponentStore {
 
     /// A small picture of the saved group, drawn from its artwork.
     func thumbnail(for component: SavedComponent, maxSize: CGSize = CGSize(width: 220, height: 140)) -> CGImage? {
+        Self.thumbnail(of: component, maxSize: maxSize)
+    }
+
+    /// A thumbnail made earlier for exactly this component (same folder, name and size), if any.
+    func cachedThumbnail(for component: SavedComponent) -> CGImage? {
+        guard let hit = thumbnailCache[component.id], hit.component == component else { return nil }
+        return hit.image
+    }
+
+    /// Thumbnail for a card: from the cache, or drawn off the main thread (it reads and decodes every picture).
+    func loadThumbnail(for component: SavedComponent) async -> CGImage? {
+        if let cached = cachedThumbnail(for: component) { return cached }
+        guard let image = await Self.renderThumbnail(of: component) else { return nil }
+        thumbnailCache[component.id] = (component, image)
+        return image
+    }
+
+    @concurrent
+    private static func renderThumbnail(of component: SavedComponent) async -> CGImage? {
+        thumbnail(of: component, maxSize: CGSize(width: 220, height: 140))
+    }
+
+    nonisolated static func thumbnail(of component: SavedComponent, maxSize: CGSize) -> CGImage? {
         guard let data = try? Data(contentsOf: component.folder.appending(path: "component.json")),
               let json = try? JSONParser.parse(data), let entries = json["entries"]?.arrayValue,
               component.size.width > 0, component.size.height > 0 else { return nil }
@@ -365,7 +390,7 @@ final class ComponentStore {
     }
 
     /// Draw an entry's artwork; containers draw the entries of their shared definition inside their box.
-    private static func draw(_ entry: JSON, in rect: CGRect?, folder: URL, definitions: [String: JSON],
+    nonisolated private static func draw(_ entry: JSON, in rect: CGRect?, folder: URL, definitions: [String: JSON],
                              ctx: CGContext, depth: Int) {
         guard let rect else { return }
         if let type = ComponentCapture.typeName(of: entry), let definition = definitions[type], depth < 4 {
@@ -394,7 +419,7 @@ final class ComponentStore {
     }
 
     /// The picture that best represents an entry: a film-strip frame, the "on" state, or the plain image.
-    private static func primaryImage(of entry: JSON, in folder: URL) -> CGImage? {
+    nonisolated private static func primaryImage(of entry: JSON, in folder: URL) -> CGImage? {
         guard let data = entry["componentData"]?["data"] else { return nil }
         for key in ["filmStrip", "image", "onImage", "thumbImage"] {
             guard let path = data[key]?.stringValue, !path.isEmpty,
