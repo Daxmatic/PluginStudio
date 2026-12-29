@@ -144,15 +144,15 @@ private struct TopBar: View {
             } label: { Label(editor.isDirty ? "Save" : "Saved", systemImage: "square.and.arrow.down") }
                 .help("Save the project and write the .ini and .lua next to it (⌘S)")
                 .disabled(!editor.isDirty)
-            Menu {
-                Button("New controller") { editor.newProject() }
-                ForEach(editor.saved, id: \.self) { url in Button("Open \(url.lastPathComponent)") { editor.open(url) } }
-                Divider()
-                Button("Close") { editor.close() }
-            } label: { Image(systemName: "ellipsis.circle") }
-                .help("Start another controller, open a saved one, or close this one")
-                .menuIndicator(.hidden)
-                .fixedSize()
+            PopoverMenu(title: "More", systemImage: "ellipsis.circle") { close in
+                PopoverMenuItem(title: "New controller") { close(); editor.newProject() }
+                ForEach(editor.saved, id: \.self) { url in
+                    PopoverMenuItem(title: "Open \(url.lastPathComponent)") { close(); editor.open(url) }
+                }
+                Divider().padding(.vertical, 3)
+                PopoverMenuItem(title: "Close") { close(); editor.close() }
+            }
+            .help("Start another controller, open a saved one, or close this one")
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 10)

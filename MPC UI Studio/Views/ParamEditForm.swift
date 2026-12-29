@@ -89,9 +89,8 @@ struct ParamEditForm: View {
     }
 }
 
-/// A titled text field, with a menu of common values when there are any. Its inputs are plain values and a
-/// keypath binding, so it is only rebuilt when its own text changes; an open menu is not torn down by
-/// redraws elsewhere in the form.
+/// A titled text field, with a list of common values when there are any. Its inputs are plain values and a
+/// keypath binding, so it is only rebuilt when its own text changes.
 private struct ParamField: View {
     let title: String
     @Binding var text: String
@@ -102,15 +101,15 @@ private struct ParamField: View {
             Text(title).font(.caption).foregroundStyle(.secondary).frame(width: 64, alignment: .leading)
             TextField(title, text: $text).textFieldStyle(.roundedBorder)
             if !suggestions.isEmpty {
-                Menu {
+                PopoverMenu(title: "\(title) suggestions", systemImage: "chevron.down.circle") { close in
                     ForEach(suggestions, id: \.self) { value in
-                        Button(value.isEmpty ? "(none)" : value) { text = value }
+                        PopoverMenuItem(title: value.isEmpty ? "(none)" : value, isChecked: value == text) {
+                            text = value
+                            close()
+                        }
                     }
-                } label: {
-                    Label("\(title) suggestions", systemImage: "chevron.down.circle").labelStyle(.iconOnly)
                 }
-                .menuStyle(.borderlessButton)
-                .fixedSize()
+                .help("Common \(title.lowercased()) values")
             }
         }
     }
