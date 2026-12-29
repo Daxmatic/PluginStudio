@@ -75,7 +75,7 @@ struct StyleApplierTests {
 
     /// The same path as the buttons in the Styles panel: open the project, apply to the page on screen.
     @Test(.enabled(if: StyleApplierTests.have && FileManager.default.fileExists(atPath: StyleApplierTests.arp.appending(path: "skins/TUI.json").path)))
-    func applyingFromTheModelOnARealProject() throws {
+    func applyingFromTheModelOnARealProject() async throws {
         // The model makes each style's Combobox when it applies a style, so work on a copy of the library.
         let libraryCopy = try copy(Self.project.appending(path: "library"))
         let styles = StyleLibrary(root: libraryCopy.appending(path: "Styles"))
@@ -89,7 +89,7 @@ struct StyleApplierTests {
         print("OPENED editable=\(skin.isEditable) tabs=\(skin.tabs.count) file=\(skin.file) err=\(model.lastError ?? "-") status=\(model.statusMessage ?? "-")")
         let style = try #require(styles.styles.first { $0.id == "aurora" })
         let before = skin.tui
-        model.applyStyle(style, scope: .page)
+        await model.applyStyle(style, scope: .page)?.value
         print("APPLIED err=\(model.lastError ?? "-") status=\(model.statusMessage ?? "-")")
         #expect(model.lastError == nil)
         #expect(skin.tui != before)
@@ -97,7 +97,7 @@ struct StyleApplierTests {
 
     /// Exactly what the app does at launch: the default stores in Application Support, a whole project folder.
     @Test(.enabled(if: StyleApplierTests.have && FileManager.default.fileExists(atPath: StyleApplierTests.arp.appending(path: "skins/TUI.json").path)))
-    func theDefaultStoresApplyToAWholeProjectFolder() throws {
+    func theDefaultStoresApplyToAWholeProjectFolder() async throws {
         let model = AppModel()
         print("DEFAULT styles=\(model.styles.styles.count) components=\(model.components.components.count)")
         let folder = FileManager.default.temporaryDirectory.appending(path: "arpfull-\(UUID().uuidString)")
@@ -112,7 +112,7 @@ struct StyleApplierTests {
         print("OPENED editable=\(skin.isEditable) source=\(model.uiSource) tabs=\(skin.tabs.count) err=\(model.lastError ?? "-")")
         let style = try #require(model.styles.styles.first { $0.id == "aurora" })
         let before = skin.tui
-        model.applyStyle(style, scope: .page)
+        await model.applyStyle(style, scope: .page)?.value
         print("APPLIED err=\(model.lastError ?? "-") status=\(model.statusMessage ?? "-")")
         #expect(model.lastError == nil)
         #expect(skin.tui != before)
@@ -164,7 +164,7 @@ struct MPEArtworkStyleTests {
         let dest = try #require(CGImageDestinationCreateWithData(out, "public.png" as CFString, 1, nil))
         CGImageDestinationAddImage(dest, image, nil); CGImageDestinationFinalize(dest)
 
-        let palette = ArtworkTint.Palette(background: "3a1c0a", accent: "ffe9b8")
+        let palette = ArtworkTint.Palette(fill: "3a1c0a", accent: "ffe9b8", ink: "ffe9b8")
         let tinted = try #require(ArtworkTint.tinted(out as Data, palette: palette))
         let src = try #require(CGImageSourceCreateWithData(tinted as CFData, nil))
         let result = try #require(CGImageSourceCreateImageAtIndex(src, 0, nil))
@@ -201,10 +201,30 @@ struct MPEArtworkStyleTests {
             #expect(path.hasPrefix("studio/styles/walnut/mpe/"), "\(path)")
             #expect(FileManager.default.fileExists(atPath: skin.folder.appending(path: path).path), "\(path)")
         }
+        // Cleanup trashes the now unused originals beside TUI.json; keep them aside like the app does.
+        let originals = FileManager.default.temporaryDirectory.appending(path: "mpe-originals-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: originals, withIntermediateDirectories: true)
+        for name in try FileManager.default.contentsOfDirectory(atPath: target.path) where name.hasPrefix("mpe_") {
+            try FileManager.default.moveItem(at: target.appending(path: name), to: originals.appending(path: name))
+        }
         // A second style re-tints from the originals and leaves nothing pointing at the first.
         let other = try #require(styles.styles.first { $0.id != "walnut" })
-        try StyleApplier.apply(other, toTabs: [mpeTab], in: skin, components: ComponentStore(root: root.appending(path: "Components")), library: styles)
+        try StyleApplier.apply(other, toTabs: [mpeTab], in: skin, components: ComponentStore(root: root.appending(path: "Components")),
+                               library: styles, mpeOriginals: originals)
         let again = ComponentCapture.imagePaths(in: skin.tui).filter { ($0 as NSString).lastPathComponent.hasPrefix("mpe_") }
+        #expect(!again.isEmpty)
         #expect(again.allSatisfy { $0.hasPrefix("studio/styles/\(other.id)/mpe/") })
+        for path in again {
+            let name = (path as NSString).lastPathComponent
+            let expected = ArtworkTint.tinted(try Data(contentsOf: originals.appending(path: name)), palette: StyleApplier.mpePalette(other))
+            #expect(try Data(contentsOf: skin.folder.appending(path: path)) == expected, "\(name) is not tinted from the original")
+        }
+        // The widgets' focus outlines follow the style too.
+        let defs = skin.tui["pageData"]?["componentDefinitions"]?["localComponentDefinitions"]?.arrayValue ?? []
+        let outline = "ff" + (other.focusColour ?? other.heading)
+        for def in defs where def["key"]?.stringValue?.hasPrefix("mpe") == true {
+            let text = JSONWriter.string(def)
+            #expect(!text.contains("ffffa928") || outline == "ffffa928", "\(def["key"]?.stringValue ?? "")")
+        }
     }
 }

@@ -14,10 +14,11 @@ import Foundation
 enum StyleApplier {
 
     /// Restyle `tabs` of `skin` (touch skins only). Writes the artwork into the skin folder.
+    /// `mpeOriginals` holds the SDK's untouched MPE pictures, used when the skin no longer has them.
     @MainActor
     @discardableResult
     static func apply(_ style: LibraryStyle, toTabs tabs: [Int], in skin: SkinDocument,
-                      components: ComponentStore, library: StyleLibrary) throws -> StyleReport {
+                      components: ComponentStore, library: StyleLibrary, mpeOriginals: URL? = nil) throws -> StyleReport {
         guard skin.isEditable else { throw StyleError.readOnly }
         guard !skin.file.isDesktop else { throw StyleError.desktop }
         guard let pageData = skin.tui["pageData"] else { throw StyleError.nothing }
@@ -79,7 +80,8 @@ enum StyleApplier {
 
         // The SDK's MPE page has artwork no style regenerates (panel, switches, fields). Tint it into the
         // style's palette, as copies, so both the off and the on state follow the style and undo still works.
-        let mpeArt = tintedMPEArtwork(style, plans: plans.map(\.entries), in: skin, assets: &assets)
+        let restylesMPE = plans.contains { usesMPEWidgets($0.entries) }
+        let mpeArt = restylesMPE ? tintedMPEArtwork(style, in: skin, originals: mpeOriginals, assets: &assets) : [:]
 
         // Artwork: the widgets' pictures and the page background.
         if let background = try? Data(contentsOf: style.backgroundImage) { assets[style.skinBackgroundPath] = background }
@@ -113,6 +115,8 @@ enum StyleApplier {
                 strings += newStrings.sorted { $0.key < $1.key }.map(\.value)
                 tree.setValue(.array(strings), at: path)
             }
+            // The MPE widgets' own parts (outlines, value text) live in their definitions.
+            if restylesMPE { recolourMPEDefinitions(in: &tree, style) }
             // Last, so the page entries written above are re-pointed too.
             if !mpeArt.isEmpty { tree = replacingStrings(in: tree, with: mpeArt) }
         }
@@ -150,23 +154,67 @@ enum StyleApplier {
     /// Tinted copies of every `mpe_*.png` the skin uses (when a restyled page has MPE widgets):
     /// returns old path -> new path and adds the pictures to `assets`.
     @MainActor
-    private static func tintedMPEArtwork(_ style: LibraryStyle, plans: [[JSON]], in skin: SkinDocument,
+    private static func tintedMPEArtwork(_ style: LibraryStyle, in skin: SkinDocument, originals: URL?,
                                          assets: inout [String: Data]) -> [String: String] {
-        guard plans.contains(where: usesMPEWidgets), let pageData = skin.tui["pageData"] else { return [:] }
+        guard let pageData = skin.tui["pageData"] else { return [:] }
         var used = Set<String>()
         collectStrings(pageData, into: &used)
-        let palette = ArtworkTint.Palette(background: style.background, accent: style.heading)
+        let palette = mpePalette(style)
         var map: [String: String] = [:]
         for path in used {
             guard let name = mpeOriginalName(path) else { continue }
-            // Always tint from the untouched original beside TUI.json, so restyling twice never compounds.
-            guard let original = try? Data(contentsOf: skin.folder.appending(path: name)),
+            // Tint from an untouched original (beside TUI.json, else the SDK's kept copy) so restyling twice
+            // never compounds. Only when neither exists, tint the picture the page shows now.
+            let sources = [skin.folder.appending(path: name), originals?.appending(path: name), skin.folder.appending(path: path)]
+            guard let original = sources.lazy.compactMap({ $0.flatMap { try? Data(contentsOf: $0) } }).first,
                   let tinted = ArtworkTint.tinted(original, palette: palette) else { continue }
             let target = "studio/styles/\(style.id)/mpe/\(name)"
             assets[target] = tinted
             if path != target { map[path] = target }
         }
         return map
+    }
+
+    /// Fills from the card colour, the "on" state in the focus colour, icons in the heading colour.
+    static func mpePalette(_ style: LibraryStyle) -> ArtworkTint.Palette {
+        ArtworkTint.Palette.readable(fill: style.card, accents: [style.focusColour, style.valueColour, style.heading],
+                                     inks: [style.heading, style.valueColour, style.nameColour])
+    }
+
+    /// The local `mpe*` definitions: focus outlines take the style's focus colour, visible text its value colour.
+    private static func recolourMPEDefinitions(in tree: inout JSON, _ style: LibraryStyle) {
+        let path: JSONPath = [.key("pageData"), .key("componentDefinitions"), .key("localComponentDefinitions")]
+        guard var defs = tree.value(at: path)?.arrayValue else { return }
+        let outline = "ff" + (style.focusColour ?? style.heading)
+        let text = "ff" + (style.valueColour ?? style.heading)
+        func recolour(_ json: JSON, key: String?) -> JSON {
+            switch json {
+            case .string(let value) where key == "outlineColour" && value.count == 8 && !value.hasPrefix("00"):
+                return .string(outline)
+            case .array(let items):
+                return .array(items.map { recolour($0, key: nil) })
+            case .object(var object):
+                for i in object.members.indices {
+                    let name = object.members[i].key
+                    if name == "textStyle", case .object(var textStyle) = object.members[i].value,
+                       let c = textStyle.members.firstIndex(where: { $0.key == "colour" }),
+                       let value = textStyle.members[c].value.stringValue, value.count == 8, !value.hasPrefix("00") {
+                        textStyle.members[c].value = .string(text)
+                        object.members[i].value = .object(textStyle)
+                    }
+                    object.members[i].value = recolour(object.members[i].value, key: name)
+                }
+                return .object(object)
+            default:
+                return json
+            }
+        }
+        var changed = false
+        for i in defs.indices where defs[i]["key"]?.stringValue?.hasPrefix("mpe") == true {
+            defs[i] = recolour(defs[i], key: nil)
+            changed = true
+        }
+        if changed { tree.setValue(.array(defs), at: path) }
     }
 
     private static func replacingStrings(in json: JSON, with map: [String: String]) -> JSON {

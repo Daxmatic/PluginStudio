@@ -53,12 +53,23 @@ extension AppModel {
         }
     }
 
-    func applyStyle(_ style: LibraryStyle, scope: StyleScope) {
-        guard let skin else { return }
+    @discardableResult
+    func applyStyle(_ style: LibraryStyle, scope: StyleScope) -> Task<Void, Never>? {
+        guard let skin else { return nil }
         ensureStyleCombobox(style)
         let tabs = scope == .page ? [skin.currentTabIndex] : Array(skin.tabs.indices)
+        return Task {
+            // The SDK's untouched MPE pictures, so the MPE page can be re-tinted after an earlier style.
+            let originals = await MPEArtwork.ensureOriginals(toolchain)
+            guard self.skin === skin else { return }
+            applyStyle(style, toTabs: tabs, in: skin, mpeOriginals: originals)
+        }
+    }
+
+    private func applyStyle(_ style: LibraryStyle, toTabs tabs: [Int], in skin: SkinDocument, mpeOriginals: URL?) {
         do {
-            let report = try StyleApplier.apply(style, toTabs: tabs, in: skin, components: components, library: styles)
+            let report = try StyleApplier.apply(style, toTabs: tabs, in: skin, components: components, library: styles,
+                                                mpeOriginals: mpeOriginals)
             images.invalidate()
             statusMessage = "\(style.title): \(report.summary)"
             if !report.missing.isEmpty {
