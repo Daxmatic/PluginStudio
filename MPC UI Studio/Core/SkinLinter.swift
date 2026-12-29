@@ -287,9 +287,9 @@ enum SkinLinter {
         return issues
     }
 
+    /// A colour from an ARGB hex string; "0" and empty mean "no colour" here, so they are skipped rather than read as clear.
     private static func argb(_ hex: String?) -> RGBA? {
-        guard let hex, hex.count == 8, let v = UInt32(hex, radix: 16) else { return nil }
-        return RGBA(r: Double((v >> 16) & 0xFF) / 255, g: Double((v >> 8) & 0xFF) / 255, b: Double(v & 0xFF) / 255,
-                    a: Double((v >> 24) & 0xFF) / 255)
+        guard let hex, hex != "0", !hex.isEmpty else { return nil }
+        return RGBA.fromARGB(hex)
     }
 }
