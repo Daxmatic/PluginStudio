@@ -30,6 +30,7 @@ struct RootView: View {
             case .midi: MIDIView()
             }
         }
+        .disclosureGroupStyle(.clickable)
         .alert("Something went wrong", isPresented: Binding(
             get: { model.lastError != nil },
             set: { if !$0 { model.lastError = nil } })

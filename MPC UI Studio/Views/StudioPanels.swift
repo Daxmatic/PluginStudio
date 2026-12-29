@@ -142,6 +142,30 @@ struct ComponentsPanel: View {
 
 struct LayersPanel: View {
     let skin: SkinDocument
+    @State private var sort = LayerSort.paintOrder
+
+    /// How the list is ordered. Only the list changes, never the paint order of the skin.
+    enum LayerSort: String, CaseIterable, Identifiable {
+        case paintOrder = "Order", name = "Name", parameter = "Param"
+        var id: String { rawValue }
+    }
+
+    /// Topmost layer first, like a design tool; or by name; or by parameter number (widgets without one last).
+    private func ordered(_ nodes: [SceneNode]) -> [SceneNode] {
+        let top = Array(nodes.reversed())
+        switch sort {
+        case .paintOrder:
+            return top
+        case .name:
+            return top.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        case .parameter:
+            func index(_ node: SceneNode) -> Int { node.handle.flatMap(ParameterTable.parameterIndex(of:)) ?? Int.max }
+            return top.enumerated().sorted { a, b in
+                let (x, y) = (index(a.element), index(b.element))
+                return x == y ? a.offset < b.offset : x < y
+            }.map(\.element)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -157,10 +181,15 @@ struct LayersPanel: View {
                 .buttonStyle(.borderless)
                 .disabled(skin.selection.isEmpty || !skin.isEditable)
             }
+            Picker("Sort layers", selection: $sort) {
+                ForEach(LayerSort.allCases) { Text($0.rawValue).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .help("Sort the list by paint order, by name or by parameter number")
             if let tab = skin.currentTab {
                 List(selection: Binding(get: { skin.selection }, set: { skin.selection = skin.selection(after: $0, from: skin.selection) })) {
-                    // Topmost layer first, like a design tool.
-                    ForEach(tab.nodes.reversed()) { node in
+                    ForEach(ordered(tab.nodes)) { node in
                         row(node).tag(node.id)
                             .contextMenu {
                                 if node.depth == 0, !node.isImported {

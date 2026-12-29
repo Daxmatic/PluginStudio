@@ -59,6 +59,10 @@ struct ParamsPanel: View {
                 Button { editor.reload() } label: { Label("Reload", systemImage: "arrow.clockwise") }
                     .labelStyle(.iconOnly)
                     .help("Read the build data and the source again")
+                Button { exportFromLayout() } label: { Label("Export from layout", systemImage: "square.and.arrow.up") }
+                    .labelStyle(.iconOnly)
+                    .disabled(model.projectURL == nil)
+                    .help("Write params-export.json: a rough parameter list guessed from the widgets of this skin")
             }
             TextField("Search name or id", text: $search).textFieldStyle(.roundedBorder)
             let errors = editor.issues.filter { $0.severity == .error }
@@ -119,6 +123,17 @@ struct ParamsPanel: View {
         search = ""
         selected = p.index
         scrollTarget = p.index
+    }
+
+    private func exportFromLayout() {
+        guard let root = model.projectURL else { return }
+        do {
+            let url = try ParamsExport.write(from: skin, to: root)
+            editor.message = "Wrote \(url.lastPathComponent) with the parameters the layout uses"
+            editor.errorMessage = nil
+        } catch {
+            editor.errorMessage = error.localizedDescription
+        }
     }
 
     private func loadProject() {
