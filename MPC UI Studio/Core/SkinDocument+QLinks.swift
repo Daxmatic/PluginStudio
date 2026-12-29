@@ -40,8 +40,14 @@ extension SkinDocument {
 
     /// Replace the page's focus frames (the dashed rectangles), as one undo step.
     func setQLinkFrames(_ frames: [CGRect], for tab: SkinTab) {
+        // Frames stay on the page and never shrink below 12 px.
+        let page = tab.canvas
+        let kept = frames.map { f -> CGRect in
+            let w = min(max(12, f.width), page.width), h = min(max(12, f.height), page.height)
+            return CGRect(x: min(max(0, f.minX), page.width - w), y: min(max(0, f.minY), page.height - h), width: w, height: h)
+        }
         edit { tree in
-            tree.setValue(.array(frames.map { JSON.string(RectString.format($0)) }), at: tab.tabPath + [.key("qlinkBoundsData")])
+            tree.setValue(.array(kept.map { JSON.string(RectString.format($0)) }), at: tab.tabPath + [.key("qlinkBoundsData")])
         }
     }
 

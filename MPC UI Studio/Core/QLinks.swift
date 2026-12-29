@@ -95,6 +95,41 @@ nonisolated enum QLinks {
             : slotX.map { "\(Int($0) - 10) 35 298 579" }
     }
 
+    static let maxAreas = 4
+    private static let pad: CGFloat = 10
+    private static let slotW: CGFloat = 278, slotH: CGFloat = 107
+
+    /// The frame around row (or column) `group` of the slot grid, `pad` px around its slots from `lo` to `hi`.
+    private static func area(group: Int, lo: Int, hi: Int, rows: Bool) -> CGRect {
+        if rows {
+            return CGRect(x: slotX[lo] - pad, y: slotY[group] - pad,
+                          width: slotX[hi] + slotW - slotX[lo] + 2 * pad, height: slotH + 2 * pad)
+        }
+        return CGRect(x: slotX[group] - pad, y: slotY[lo] - pad,
+                      width: slotW + 2 * pad, height: slotY[hi] + slotH - slotY[lo] + 2 * pad)
+    }
+
+    /// The frame a new area starts as: the whole next row (or column) of slots.
+    static func newArea(index: Int, rows: Bool) -> CGRect {
+        area(group: min(index, 3), lo: 0, hi: 3, rows: rows)
+    }
+
+    /// One padded frame per row (or column) that has a bound control in it, spanning just those slots.
+    static func areasMatchingLayout(_ tab: SkinTab, rows: Bool) -> [CGRect] {
+        var used = Set<Int>()   // row * 4 + column
+        for node in tab.nodes where node.depth == 0 && node.handle != nil {
+            let p = node.rect.origin
+            for r in 0..<4 { for c in 0..<4 where p.x >= slotX[c] - 2 && p.y >= slotY[r] - 2 && p.x < slotX[c] + slotW && p.y < slotY[r] + slotH {
+                used.insert(r * 4 + c)
+            } }
+        }
+        return (0..<4).compactMap { g in
+            let cells = (0..<4).filter { k in used.contains(rows ? g * 4 + k : k * 4 + g) }
+            guard let lo = cells.min(), let hi = cells.max() else { return nil }
+            return area(group: g, lo: lo, hi: hi, rows: rows)
+        }
+    }
+
     /// The knob next to each control edits it: a control in slot row r, column c gets Q-Link 13 + c - 4r.
     static func matching(_ tab: SkinTab) -> [Int] {
         var result = [Int](repeating: -1, count: 16)

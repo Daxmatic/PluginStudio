@@ -52,11 +52,16 @@ struct QLinkFramesSection: View {
                     Button("Fit now") { model.fitPageToSlots() }
                         .help("Fit the page's components into the current frames")
                     Button("Add area", action: addArea)
-                        .help("One more frame, next to the last one")
+                        .disabled(frames.count >= QLinks.maxAreas)
+                        .help("One more area, around the next \(rows ? "row" : "column") (at most \(QLinks.maxAreas), one per bank of four knobs)")
                     Button("Remove last area") { apply(Array(frames.dropLast())) }
                         .disabled(frames.isEmpty)
-                    Button("Reset frames") { apply(QLinks.groupBounds(rows: rows).compactMap(RectString.parse)) }
-                        .help("Back to the standard frames around the slot grid")
+                    Button("Rebuild from layout") {
+                        let rebuilt = QLinks.areasMatchingLayout(tab, rows: rows)
+                        apply(rebuilt.isEmpty ? QLinks.groupBounds(rows: rows).compactMap(RectString.parse) : rebuilt)
+                        skin.frameSelection = nil
+                    }
+                    .help("Replace the areas with one padded frame per \(rows ? "row" : "column") that has controls in it")
                 }
                 .controlSize(.small)
             }
@@ -87,8 +92,8 @@ struct QLinkFramesSection: View {
 
     private func addArea() {
         var frames = tab.qlinkBounds
-        let base = frames.last ?? QLinks.groupBounds(rows: rows).compactMap(RectString.parse).first ?? CGRect(x: 13, y: 35, width: 1254, height: 127)
-        frames.append(base.offsetBy(dx: rows ? 0 : base.width + 12, dy: rows ? base.height + 12 : 0))
+        guard frames.count < QLinks.maxAreas else { return }
+        frames.append(QLinks.newArea(index: frames.count, rows: rows))
         apply(frames)
         skin.frameSelection = frames.count - 1
     }
