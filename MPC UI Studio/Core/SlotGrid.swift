@@ -112,6 +112,7 @@ nonisolated enum SlotGrid {
     }
 
     /// Entries the slot rules apply to: visible widgets placed on the page, not focus frames or overlays.
+    @MainActor
     static func applies(to node: SceneNode) -> Bool {
         node.depth == 0 && node.boundsKind == "Absolute" && node.type != "Focus" && node.category != .overlay
     }
