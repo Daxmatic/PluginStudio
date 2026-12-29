@@ -22,18 +22,18 @@ struct QLinkFramesSection: View {
                 Text(rows ? "Each frame surrounds one row. Change its length to make the row longer or shorter."
                           : "Each frame surrounds one column. Change its length to make the column longer or shorter.")
                     .font(.caption).foregroundStyle(.secondary)
-                Grid(alignment: .leading, horizontalSpacing: 6, verticalSpacing: 4) {
-                    GridRow {
-                        Text("")
-                        ForEach(["X", "Y", "Width", "Height"], id: \.self) { Text($0).font(.caption2).foregroundStyle(.secondary) }
-                    }
-                    ForEach(frames.indices, id: \.self) { i in
-                        GridRow {
-                            Text("\(i + 1)").font(.caption).foregroundStyle(.secondary)
-                            field(frames, i, \.origin.x)
-                            field(frames, i, \.origin.y)
-                            field(frames, i, \.size.width)
-                            field(frames, i, \.size.height)
+                ForEach(frames.indices, id: \.self) { i in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(rows ? "Row \(i + 1)" : "Column \(i + 1)").font(.caption.weight(.semibold))
+                        Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 4) {
+                            GridRow {
+                                field("X", frames, i, \.origin.x)
+                                field("Y", frames, i, \.origin.y)
+                            }
+                            GridRow {
+                                field("Width", frames, i, \.size.width)
+                                field("Height", frames, i, \.size.height)
+                            }
                         }
                     }
                 }
@@ -53,16 +53,24 @@ struct QLinkFramesSection: View {
         .disabled(!skin.isEditable)
     }
 
-    private func field(_ frames: [CGRect], _ i: Int, _ key: WritableKeyPath<CGRect, CGFloat>) -> some View {
-        TextField("", value: Binding(
+    /// A number box with up/down arrows: each click moves the value by 5 px.
+    private func field(_ title: String, _ frames: [CGRect], _ i: Int, _ key: WritableKeyPath<CGRect, CGFloat>) -> some View {
+        let value = Binding(
             get: { Double(frames[i][keyPath: key]) },
-            set: { value in
+            set: { new in
                 var copy = frames
-                copy[i][keyPath: key] = CGFloat(max(0, value))
+                copy[i][keyPath: key] = CGFloat(max(0, new))
                 apply(copy)
-            }), format: .number.precision(.fractionLength(0...1)))
-            .textFieldStyle(.roundedBorder).font(.caption.monospacedDigit())
-            .frame(minWidth: 44)
+            })
+        return HStack(spacing: 4) {
+            Text(title).font(.caption2).foregroundStyle(.secondary).frame(width: 36, alignment: .leading)
+            TextField("", value: value, format: .number.precision(.fractionLength(0...1)))
+                .textFieldStyle(.roundedBorder).font(.caption.monospacedDigit())
+                .frame(minWidth: 46)
+            Stepper("", value: value, in: 0...1280, step: 5)
+                .labelsHidden()
+                .help("Up or down by 5 px")
+        }
     }
 
     /// Write the frames, then fit the components to them as part of the same undo step.
