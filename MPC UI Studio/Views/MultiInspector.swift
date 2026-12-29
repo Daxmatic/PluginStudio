@@ -54,22 +54,33 @@ struct MultiInspector: View {
             }
             Text("Align").font(.caption).foregroundStyle(.secondary)
             HStack {
-                alignButton("align.horizontal.left", "Left") { r in CGRect(x: union.minX, y: r.minY, width: r.width, height: r.height) }
-                alignButton("align.horizontal.center", "Centre") { r in CGRect(x: union.midX - r.width / 2, y: r.minY, width: r.width, height: r.height) }
-                alignButton("align.horizontal.right", "Right") { r in CGRect(x: union.maxX - r.width, y: r.minY, width: r.width, height: r.height) }
+                alignButton("align.horizontal.left", "Left", .left)
+                alignButton("align.horizontal.center", "Centre", .centre)
+                alignButton("align.horizontal.right", "Right", .right)
                 Divider().frame(height: 18)
-                alignButton("align.vertical.top", "Top") { r in CGRect(x: r.minX, y: union.minY, width: r.width, height: r.height) }
-                alignButton("align.vertical.center", "Middle") { r in CGRect(x: r.minX, y: union.midY - r.height / 2, width: r.width, height: r.height) }
-                alignButton("align.vertical.bottom", "Bottom") { r in CGRect(x: r.minX, y: union.maxY - r.height, width: r.width, height: r.height) }
+                alignButton("align.vertical.top", "Top", .top)
+                alignButton("align.vertical.center", "Middle", .middle)
+                alignButton("align.vertical.bottom", "Bottom", .bottom)
             }
             Text("Distribute").font(.caption).foregroundStyle(.secondary)
+            let unitCount = skin.units(of: nodes).count
+            let hasFrame = skin.frame(around: skin.units(of: nodes)) != nil
             HStack {
-                Button { distribute(horizontal: true) } label: { Label("Horizontally", systemImage: "distribute.horizontal.center") }
-                    .help("Space the selected widgets evenly from left to right")
-                Button { distribute(horizontal: false) } label: { Label("Vertically", systemImage: "distribute.vertical.center") }
-                    .help("Space the selected widgets evenly from top to bottom")
+                Button { skin.distribute(nodes, horizontal: true) } label: { Label("Horizontally", systemImage: "distribute.horizontal.center") }
+                    .help("Equal gaps from left to right. The outer two stay where they are")
+                Button { skin.distribute(nodes, horizontal: false) } label: { Label("Vertically", systemImage: "distribute.vertical.center") }
+                    .help("Equal gaps from top to bottom. The outer two stay where they are")
             }
-            .disabled(nodes.count < 3)
+            .disabled(unitCount < 3)
+            HStack {
+                Button { skin.distribute(nodes, horizontal: true, inFrame: true) } label: { Label("Across frame", systemImage: "arrow.left.and.right.square") }
+                    .help("Equal gaps between the components and to both edges of their Q-Link frame")
+                Button { skin.distribute(nodes, horizontal: false, inFrame: true) } label: { Label("Down frame", systemImage: "arrow.up.and.down.square") }
+                    .help("Equal gaps between the components and to the top and bottom of their Q-Link frame")
+            }
+            .disabled(unitCount < 2 || !hasFrame)
+            Text("Each component moves as one piece, with all of its parts.")
+                .font(.caption2).foregroundStyle(.secondary)
             Text("Scale").font(.caption).foregroundStyle(.secondary)
             Button { percent = 100; showScale = true } label: { Label("Scale group with artwork…", systemImage: "arrow.up.left.and.arrow.down.right") }
                 .buttonStyle(.bordered)
@@ -200,28 +211,9 @@ struct MultiInspector: View {
         .padding(14).frame(width: 340)
     }
 
-    private func alignButton(_ symbol: String, _ help: String, _ target: @escaping (CGRect) -> CGRect) -> some View {
-        Button {
-            skin.beginGesture()
-            for node in nodes { skin.setRect(id: node.id, to: target(node.rect)) }
-            skin.endGesture()
-        } label: { Image(systemName: symbol) }
+    private func alignButton(_ symbol: String, _ help: String, _ edge: AlignEdge) -> some View {
+        Button { skin.align(nodes, to: edge) } label: { Image(systemName: symbol) }
             .help(help)
             .buttonStyle(.bordered)
-    }
-
-    private func distribute(horizontal: Bool) {
-        let sorted = nodes.sorted { horizontal ? $0.rect.midX < $1.rect.midX : $0.rect.midY < $1.rect.midY }
-        guard let first = sorted.first, let last = sorted.last, sorted.count > 2 else { return }
-        let start = horizontal ? first.rect.midX : first.rect.midY
-        let end = horizontal ? last.rect.midX : last.rect.midY
-        let step = (end - start) / CGFloat(sorted.count - 1)
-        skin.beginGesture()
-        for (i, node) in sorted.enumerated() {
-            var r = node.rect
-            if horizontal { r.origin.x = start + step * CGFloat(i) - r.width / 2 } else { r.origin.y = start + step * CGFloat(i) - r.height / 2 }
-            skin.setRect(id: node.id, to: r)
-        }
-        skin.endGesture()
     }
 }
