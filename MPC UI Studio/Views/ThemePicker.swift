@@ -29,6 +29,7 @@ struct ThemePicker: View {
             }
             Text(model.theme.tagline).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             ThemeEditor()
+            RestyleButton()
         }
     }
 
@@ -44,6 +45,29 @@ struct ThemePicker: View {
     private func options(_ themes: [Theme]) -> some View {
         ForEach(themes) { theme in
             Text(theme.name).tag(theme.id)
+        }
+    }
+}
+
+/// Draws the selected widgets again in the chosen theme.
+private struct RestyleButton: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let selected = model.skin?.selectedNodes ?? []
+        let count = model.restylable(selected)
+        VStack(alignment: .leading, spacing: 4) {
+            Button { model.restyle(selected) } label: {
+                Label("Redraw selected in \(model.theme.name)", systemImage: "paintbrush")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+            .disabled(count == 0 || model.skin?.isEditable != true)
+            .help("Draw the selected widgets again in this theme, keeping their parameters, positions and sizes")
+            Text(selected.isEmpty ? "Select widgets on the canvas first."
+                 : count == 0 ? "None of the selection was made by the Library (only widgets placed from it can be redrawn)."
+                 : "\(count) of the selection can be redrawn.")
+                .font(.caption).foregroundStyle(.secondary)
         }
     }
 }

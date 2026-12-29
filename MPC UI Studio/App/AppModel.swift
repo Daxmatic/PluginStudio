@@ -64,6 +64,9 @@ final class AppModel {
     var themeBase: Theme = .glowOnNight
     /// The colour field open in the side panel, if any.
     var colourEdit: ColourEdit?
+    /// Where the record of generated widgets is kept (tests point it elsewhere).
+    @ObservationIgnored var originsRoot = AppSupport.directory.appending(path: "Origins", directoryHint: .isDirectory)
+    @ObservationIgnored private var originStores: [URL: GeneratedOrigins] = [:]
 
     /// Minimum text size and contrast for the MPC's touch screen, remembered between launches.
     var stage: StageReadability = .load() {
@@ -391,6 +394,7 @@ final class AppModel {
             guard let component else { lastError = "Could not render “\(item.title)”."; return }
             do {
                 try AssetWriter.write(component.assets, into: folder)
+                origins(for: skin).record(GeneratedOrigin(item: item.id, options: finalOptions), forPaths: component.assets.keys)
                 images.invalidate()
                 guard skin.addComponent(component, replacingEntries: old) else {
                     lastError = "The page changed while “\(item.title)” was being made, so nothing was swapped. Swap again."
@@ -838,6 +842,49 @@ final class AppModel {
         }
     }
 
+    // MARK: Restyle
+
+    /// The record of which Library items drew the pictures in `skin`.
+    func origins(for skin: SkinDocument) -> GeneratedOrigins {
+        if let known = originStores[skin.folder] { return known }
+        let made = GeneratedOrigins(folder: skin.folder, root: originsRoot)
+        originStores[skin.folder] = made
+        return made
+    }
+
+    /// The Library item and setup that drew `node`, when Plugin Studio made it.
+    func origin(of node: SceneNode, in skin: SkinDocument) -> (item: LibraryItem, setup: GeneratedOrigin)? {
+        let paths = skin.entriesReplaced(bySwapping: node).compactMap { skin.tui.value(at: $0.path) }.flatMap { ComponentCapture.imagePaths(in: $0) }
+        guard let setup = origins(for: skin).origin(forPaths: paths),
+              let item = ComponentLibrary.items.first(where: { $0.id == setup.item }) else { return nil }
+        return (item, setup)
+    }
+
+    /// How many of `nodes` Plugin Studio can draw again.
+    func restylable(_ nodes: [SceneNode]) -> Int {
+        guard let skin else { return 0 }
+        return skin.componentTops(of: nodes).filter { !$0.isImported && origin(of: $0, in: skin) != nil }.count
+    }
+
+    /// Draw the selected widgets again in the current theme, keeping their parameter, position and size.
+    /// Widgets that were not made by Plugin Studio's Library are left alone and counted.
+    func restyle(_ nodes: [SceneNode]) {
+        guard let skin, skin.isEditable else { return }
+        let tops = skin.componentTops(of: nodes).filter { !$0.isImported }
+        let targets = tops.filter { origin(of: $0, in: skin) != nil }
+        guard !targets.isEmpty else {
+            statusMessage = "None of the selection was made by the Library, so there is nothing to redraw"
+            return
+        }
+        let result = swapAll(targets, fitToSlot: false) { node in
+            guard let found = origin(of: node, in: skin) else { return }
+            swapNow(node, with: found.item, matchSize: true, setup: found.setup)
+        }
+        let leftOut = tops.count - targets.count
+        statusMessage = "Redrew \(result.swapped) widget\(result.swapped == 1 ? "" : "s") in \(theme.name)"
+            + (leftOut + result.left > 0 ? "; left \(leftOut + result.left) alone" : "")
+    }
+
     /// What a library item needs to replace `node`: its options (parameter, names, centred origin) and the area it fills.
     private func swapPlan(for node: SceneNode, with item: LibraryItem, skin: SkinDocument) -> (options: LibraryOptions, area: CGRect, old: [SceneNode]) {
         let old = skin.entriesReplaced(bySwapping: node)
@@ -864,13 +911,16 @@ final class AppModel {
     }
 
     /// The same swap, finished before it returns: a batch of swaps needs each one done before the next starts.
-    func swapNow(_ node: SceneNode, with item: LibraryItem, matchSize: Bool = true) {
+    /// `setup` puts back how the old widget was made (bipolar, frame count…) when restyling.
+    func swapNow(_ node: SceneNode, with item: LibraryItem, matchSize: Bool = true, setup: GeneratedOrigin? = nil) {
         guard let skin, skin.isEditable else { return }
-        let plan = swapPlan(for: node, with: item, skin: skin)
+        var plan = swapPlan(for: node, with: item, skin: skin)
+        if let setup { plan.options = setup.applied(to: plan.options) }
         guard var made = item.make(theme, plan.options) else { lastError = "Could not render “\(item.title)”."; return }
         if matchSize { made = ComponentScaling.fitted(made, into: plan.area, within: skin.currentTab?.row(containing: plan.area)) }
         do {
             try AssetWriter.write(made.assets, into: skin.folder)
+            origins(for: skin).record(GeneratedOrigin(item: item.id, options: plan.options), forPaths: made.assets.keys)
             images.invalidate()
             skin.addComponent(made, replacingEntries: plan.old)
         } catch {
