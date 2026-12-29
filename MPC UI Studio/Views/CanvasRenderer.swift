@@ -134,14 +134,20 @@ enum CanvasRenderer {
             let chip = CGRect(x: rect.minX + 4 / c.zoom, y: rect.minY + 4 / c.zoom, width: 52 / c.zoom, height: 16 / c.zoom)
             ctx.fill(Path(roundedRect: chip, cornerRadius: 3 / c.zoom), with: .color(.yellow))
             ctx.draw(label, at: CGPoint(x: chip.midX, y: chip.midY))
-            if selected, c.skin.frameSelection.count == 1 {
-                let s = handleSize(zoom: c.zoom)
-                for h in Handle.allCases {
-                    let p = h.point(in: rect)
-                    let box = CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)
-                    ctx.fill(Path(box), with: .color(.white))
-                    ctx.stroke(Path(box), with: .color(.yellow), lineWidth: 1.5 / c.zoom)
-                }
+        }
+        // One selected area shows its own handles; several show handles around the outline that holds them all.
+        let chosen = c.skin.frameSelection.sorted().filter { c.tab.qlinkBounds.indices.contains($0) }.map { c.tab.qlinkBounds[$0] }
+        if let first = chosen.first {
+            let outline = chosen.dropFirst().reduce(first) { $0.union($1) }
+            if chosen.count > 1 {
+                ctx.stroke(Path(outline), with: .color(.yellow), style: StrokeStyle(lineWidth: line, dash: [3 / c.zoom, 3 / c.zoom]))
+            }
+            let s = handleSize(zoom: c.zoom)
+            for h in Handle.allCases {
+                let p = h.point(in: outline)
+                let box = CGRect(x: p.x - s / 2, y: p.y - s / 2, width: s, height: s)
+                ctx.fill(Path(box), with: .color(.white))
+                ctx.stroke(Path(box), with: .color(.yellow), lineWidth: 1.5 / c.zoom)
             }
         }
     }

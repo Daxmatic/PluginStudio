@@ -32,6 +32,7 @@ struct CanvasView: View {
         case move(applied: CGSize)
         case resize(CanvasRenderer.Handle, original: CGRect, id: String)
         case frameMove(moving: Set<Int>, all: [CGRect])
+        case frameGroupResize(CanvasRenderer.Handle, group: Set<Int>, outline: CGRect, all: [CGRect])
         case frameMarquee(start: CGPoint, base: Set<Int>)
         case frameResize(CanvasRenderer.Handle, index: Int, original: CGRect, all: [CGRect])
         case marquee(start: CGPoint, base: Set<String>)
@@ -173,6 +174,11 @@ struct CanvasView: View {
                     var frames = all
                     for i in moving where frames.indices.contains(i) { frames[i] = all[i].offsetBy(dx: delta.width, dy: delta.height) }
                     writeFrames(frames, delta: delta)
+                case .frameGroupResize(let handle, let group, let outline, let all):
+                    let target = handle.resized(outline, by: delta, minimum: 40)
+                    var frames = all
+                    for i in group where frames.indices.contains(i) { frames[i] = QLinks.stretched(all[i], from: outline, to: target) }
+                    writeFrames(frames, delta: delta)
                 case .frameMarquee(let origin, let base):
                     let band = CGRect(x: min(origin.x, origin.x + delta.width), y: min(origin.y, origin.y + delta.height),
                                       width: abs(delta.width), height: abs(delta.height))
@@ -217,6 +223,15 @@ struct CanvasView: View {
            let handle = CanvasRenderer.handle(at: point, in: frames[i], zoom: zoom) {
             dragMode = .frameResize(handle, index: i, original: frames[i], all: frames)
             return
+        }
+        // Several selected areas: the handles of the outline around them stretch all of them together.
+        let chosen = skin.frameSelection.filter { frames.indices.contains($0) }
+        if chosen.count > 1 {
+            let outline = chosen.dropFirst().reduce(frames[chosen.min() ?? 0]) { $0.union(frames[$1]) }
+            if let handle = CanvasRenderer.handle(at: point, in: outline, zoom: zoom) {
+                dragMode = .frameGroupResize(handle, group: Set(chosen), outline: outline, all: frames)
+                return
+            }
         }
         let hit = frames.indices.filter { frames[$0].contains(point) }.min { frames[$0].width * frames[$0].height < frames[$1].width * frames[$1].height }
         if let hit, !NSEvent.modifierFlags.contains(.option) {

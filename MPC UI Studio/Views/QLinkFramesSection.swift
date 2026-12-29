@@ -21,7 +21,7 @@ struct QLinkFramesSection: View {
         let frames = tab.qlinkBounds
         DisclosureGroup("Focus areas (\(frames.count))", isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Drag an area on the page to move it, or its handles to resize it. The arrow keys nudge the selected area. Or type the numbers here.")
+                Text("Drag an area on the page to move it, or its handles to resize it. With several selected, the handles stretch them all together. The arrow keys nudge the selected area. Or type the numbers here.")
                     .font(.caption).foregroundStyle(.secondary)
                 ForEach(frames.indices, id: \.self) { i in
                     VStack(alignment: .leading, spacing: 4) {

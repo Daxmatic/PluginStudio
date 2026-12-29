@@ -67,4 +67,12 @@ struct QLinkFrameTests {
             #expect(skin.tabs.map(\.qlinkBounds) == before)
         }
     }
+
+    @Test func stretchingTheOutlineScalesEachFrameInsideIt() {
+        let old = CGRect(x: 0, y: 0, width: 400, height: 200)
+        let a = CGRect(x: 0, y: 0, width: 400, height: 50), b = CGRect(x: 0, y: 100, width: 400, height: 100)
+        let new = CGRect(x: 0, y: 0, width: 200, height: 400)   // half as wide, twice as tall
+        #expect(QLinks.stretched(a, from: old, to: new) == CGRect(x: 0, y: 0, width: 200, height: 100))
+        #expect(QLinks.stretched(b, from: old, to: new) == CGRect(x: 0, y: 200, width: 200, height: 200))
+    }
 }

@@ -95,6 +95,14 @@ nonisolated enum QLinks {
             : slotX.map { "\(Int($0) - 10) 35 298 579" }
     }
 
+    /// `frame` after the outline `old` that holds it has been stretched into `new`: position and size scale with it.
+    static func stretched(_ frame: CGRect, from old: CGRect, to new: CGRect) -> CGRect {
+        guard old.width > 0, old.height > 0 else { return frame }
+        let sx = new.width / old.width, sy = new.height / old.height
+        return CGRect(x: new.minX + (frame.minX - old.minX) * sx, y: new.minY + (frame.minY - old.minY) * sy,
+                      width: frame.width * sx, height: frame.height * sy)
+    }
+
     static let maxAreas = 4
     private static let pad: CGFloat = 10
     private static let slotW: CGFloat = 278, slotH: CGFloat = 107
