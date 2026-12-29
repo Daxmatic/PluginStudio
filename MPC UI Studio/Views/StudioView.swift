@@ -175,6 +175,11 @@ struct StudioView: View {
                         // about 15 px, and refitting on that would flip the zoom back and forth for ever.
                         guard abs(size.width - canvasSize.width) > 24 || abs(size.height - canvasSize.height) > 24 else { return }
                         canvasSize = size
+                    }
+                    // While the window opens the canvas passes through several sizes (the inspector arrives last).
+                    // Fit once it has settled, so the zoom doesn't jump 0.3 → 0.95 → 1.1 on the way.
+                    .task(id: canvasSize) {
+                        guard (try? await Task.sleep(for: .milliseconds(80))) != nil else { return }
                         if !zoomedByHand { fit() }
                     }
                 statusBar(skin)
