@@ -185,3 +185,38 @@ nonisolated struct Theme: Identifiable, Hashable, Sendable {
         ("Violet", RGBA(0x8A6BFF)), ("MPC Red", RGBA(0xD31145))
     ]
 }
+
+nonisolated extension RGBA {
+    /// Hue, saturation and brightness, each 0...1.
+    var hsb: (h: Double, s: Double, b: Double) {
+        let top = max(r, g, b), low = min(r, g, b), delta = top - low
+        var h = 0.0
+        if delta > 0 {
+            if top == r { h = ((g - b) / delta).truncatingRemainder(dividingBy: 6) }
+            else if top == g { h = (b - r) / delta + 2 }
+            else { h = (r - g) / delta + 4 }
+            h /= 6
+            if h < 0 { h += 1 }
+        }
+        return (h, top == 0 ? 0 : delta / top, top)
+    }
+
+    init(h: Double, s: Double, b: Double) {
+        let c = b * s
+        let x = c * (1 - abs((h * 6).truncatingRemainder(dividingBy: 2) - 1))
+        let m = b - c
+        let (r, g, bl): (Double, Double, Double)
+        switch Int(h * 6) % 6 {
+        case 0: (r, g, bl) = (c, x, 0)
+        case 1: (r, g, bl) = (x, c, 0)
+        case 2: (r, g, bl) = (0, c, x)
+        case 3: (r, g, bl) = (0, x, c)
+        case 4: (r, g, bl) = (x, 0, c)
+        default: (r, g, bl) = (c, 0, x)
+        }
+        self.init(r: r + m, g: g + m, b: bl + m)
+    }
+
+    /// "rrggbb"
+    var hex: String { String(argbString.suffix(6)) }
+}

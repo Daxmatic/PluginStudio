@@ -39,4 +39,11 @@ struct CustomThemeTests {
         // Same layout, different pictures and different file names.
         #expect(a.assets.keys != b.assets.keys || a.assets.values.map(\.count) != b.assets.values.map(\.count))
     }
+
+    @Test(arguments: [0xE2552B, 0x4FE3C1, 0x111216, 0xFFFFFF, 0x000000, 0x8A6BFF, 0xFF0000])
+    func hueSaturationBrightnessRoundTrips(hex: Int) {
+        let colour = RGBA(UInt32(hex))
+        let value = colour.hsb
+        #expect(RGBA(h: value.h, s: value.s, b: value.b).hex == colour.hex)
+    }
 }
