@@ -40,13 +40,13 @@ struct AgentView: View {
                 Button { showingBrief = true } label: { Label("New Plugin", systemImage: "plus.circle") }
                     .help("Start a new plugin: the agent asks for the basics, then builds it (⌘N)")
                     .disabled(!model.isReadyForAgent || agent.isRunning)
-                Menu {
+                PopoverMenu(title: "Open in Studio", systemImage: "paintbrush.pointed", keepsButtonStyle: true) { close in
                     ForEach(model.listProjects(), id: \.self) { url in
-                        Button(url.lastPathComponent) { model.openProject(url) }
+                        PopoverMenuItem(title: url.lastPathComponent) { close(); model.openProject(url) }
                     }
-                    Divider()
-                    Button("Other Folder…") { model.chooseAndOpenProject() }
-                } label: { Label("Open in Studio", systemImage: "paintbrush.pointed") }
+                    Divider().padding(.vertical, 3)
+                    PopoverMenuItem(title: "Other Folder…") { close(); model.chooseAndOpenProject() }
+                }
                     .help("Open a plugin project in the Studio to design its screen")
                 Button { agent.reset() } label: { Label("Clear", systemImage: "trash") }
                     .help("Clear the conversation")

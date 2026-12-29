@@ -20,19 +20,18 @@ struct PagesPanel: View {
             HStack {
                 Text("Pages").font(.headline)
                 Spacer()
-                Menu {
-                    Button("New page") { skin.addTab(named: "Page \(skin.tabs.count + 1)") }
+                PopoverMenu(title: "Add page", systemImage: "plus") { close in
+                    PopoverMenuItem(title: "New page") { close(); skin.addTab(named: "Page \(skin.tabs.count + 1)") }
                         .disabled(!skin.canAddPage || skin.pageGroups.count >= TabKey.maxFunctionKeys)
-                    Menu("New sub-page under") {
-                        ForEach(skin.pageGroups) { group in
-                            Button("\(skin.keyLabel(of: group.pages[0])) · \(group.pages[0].name)") {
-                                skin.addSubPage(toFunctionKey: group.fn, named: "Sub \(group.pages.count + 1)")
-                            }
-                            .disabled(!skin.canAddSubPage(toFunctionKey: group.fn))
+                    Divider().padding(.vertical, 3)
+                    PopoverMenuHeading(title: "New sub-page under")
+                    ForEach(skin.pageGroups) { group in
+                        PopoverMenuItem(title: "\(skin.keyLabel(of: group.pages[0])) · \(group.pages[0].name)") {
+                            close(); skin.addSubPage(toFunctionKey: group.fn, named: "Sub \(group.pages.count + 1)")
                         }
+                        .disabled(!skin.canAddSubPage(toFunctionKey: group.fn))
                     }
-                } label: { Image(systemName: "plus") }
-                    .menuStyle(.borderlessButton).fixedSize()
+                }
                     .help("Add a page, or a sub-page under a page (press the page's key again on the MPC to reach it)")
                     .disabled(!skin.canAddPage)
             }

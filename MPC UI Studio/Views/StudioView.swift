@@ -237,11 +237,11 @@ struct StudioView: View {
                 .help("Edit the touch UI or a desktop layout")
             }
             if model.projectURL != nil, !model.missingDesktopLayouts.isEmpty {
-                Menu {
+                PopoverMenu(title: "New desktop layout", systemImage: "plus.rectangle.on.rectangle", keepsButtonStyle: true) { close in
                     ForEach(model.missingDesktopLayouts) { kind in
-                        Button { model.createDesktopLayout(kind) } label: { Label(kind.title, systemImage: kind.symbol) }
+                        PopoverMenuItem(title: kind.title) { close(); model.createDesktopLayout(kind) }
                     }
-                } label: { Label("New desktop layout", systemImage: "plus.rectangle.on.rectangle") }
+                }
                 .help("Add an empty desktop layout (GUI.json, GUI-Popout.json or GUI-ProgramEdit.json)")
             }
         }

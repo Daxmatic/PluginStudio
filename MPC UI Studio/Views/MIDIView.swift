@@ -47,13 +47,14 @@ private struct ControllerStartView: View {
                 .help("Start a new controller project")
                 .buttonStyle(.borderedProminent)
             if !saved.isEmpty {
-                Menu {
+                PopoverMenu(keepsButtonStyle: true) {
+                    Label("Open saved", systemImage: "folder")
+                } content: { close in
                     ForEach(saved, id: \.self) { url in
-                        Button(url.lastPathComponent) { editor.open(url) }
+                        PopoverMenuItem(title: url.lastPathComponent) { close(); editor.open(url) }
                     }
-                } label: { Label("Open saved", systemImage: "folder") }
+                }
                     .help("Open a controller project you saved before")
-                    .fixedSize()
             }
         }
     }

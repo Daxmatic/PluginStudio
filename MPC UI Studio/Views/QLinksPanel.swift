@@ -82,18 +82,20 @@ struct QLinksPanel: View {
     private func cell(_ n: Int, value: Int, tab: SkinTab) -> some View {
         VStack(spacing: 2) {
             Text("Q\(n)").font(.caption2).foregroundStyle(.secondary)
-            Menu {
-                Button("None") { skin.setQLink(n, to: -1, for: tab) }
-                Divider()
-                ForEach(skin.params.parameters) { p in
-                    Button("\(p.index): \(p.name)") { skin.setQLink(n, to: p.index, for: tab) }
-                }
-            } label: {
+            PopoverMenu {
                 Text(value < 0 ? "—" : (skin.params.parameter(at: value)?.name ?? "Parameter \(value)"))
                     .font(.caption).lineLimit(2).multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, minHeight: 34)
+                    .contentShape(Rectangle())
+            } content: { close in
+                PopoverMenuItem(title: "None", isChecked: value < 0) { close(); skin.setQLink(n, to: -1, for: tab) }
+                Divider().padding(.vertical, 3)
+                ForEach(skin.params.parameters) { p in
+                    PopoverMenuItem(title: "\(p.index): \(p.name)", isChecked: p.index == value) {
+                        close(); skin.setQLink(n, to: p.index, for: tab)
+                    }
+                }
             }
-            .menuStyle(.borderlessButton)
             .background(.quaternary.opacity(0.4), in: RoundedRectangle(cornerRadius: 6))
             .disabled(!skin.isEditable)
             .help("Q-Link \(n): choose the parameter this knob edits")

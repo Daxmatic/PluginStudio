@@ -110,11 +110,15 @@ struct BuildView: View {
                 }
             }
             Spacer()
-            Menu {
+            PopoverMenu {
+                Label("Project", systemImage: "folder")
+            } content: { close in
                 ForEach(model.listProjects(), id: \.self) { url in
-                    Button(url.lastPathComponent) { runner.project = url; runner.loadPreviews(url) }
+                    PopoverMenuItem(title: url.lastPathComponent, isChecked: runner.project == url) {
+                        close(); runner.project = url; runner.loadPreviews(url)
+                    }
                 }
-            } label: { Label("Project", systemImage: "folder") }
+            }
                 .help("Choose which plugin project to build")
         }
     }

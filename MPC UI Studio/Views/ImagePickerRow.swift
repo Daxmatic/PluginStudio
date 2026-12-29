@@ -17,17 +17,19 @@ struct ImagePickerRow: View {
 
     var body: some View {
         LabeledContent(title) {
-            Menu {
-                Button("None") { set("") }
-                Divider()
-                ForEach(images, id: \.self) { name in
-                    Button(name) { set(name) }
+            PopoverMenu {
+                HStack(spacing: 3) {
+                    Text(current.isEmpty ? "None" : (current as NSString).lastPathComponent)
+                        .lineLimit(1).truncationMode(.middle)
+                    Image(systemName: "chevron.down").font(.caption2)
                 }
-            } label: {
-                Text(current.isEmpty ? "None" : (current as NSString).lastPathComponent)
-                    .lineLimit(1).truncationMode(.middle)
+            } content: { close in
+                PopoverMenuItem(title: "None", isChecked: current.isEmpty) { close(); set("") }
+                Divider().padding(.vertical, 3)
+                ForEach(images, id: \.self) { name in
+                    PopoverMenuItem(title: name, isChecked: name == current) { close(); set(name) }
+                }
             }
-            .menuStyle(.borderlessButton)
                 .help("Choose a picture from the skin folder")
         }
         .task(id: skin.revision) { images = await Self.listImages(in: skin.folder) }
