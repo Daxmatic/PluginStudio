@@ -52,6 +52,9 @@ Get the latest `Plugin-Studio-<version>.dmg` from **[Releases](https://github.co
 - **Swap and restyle.** Swap one widget, every widget of the same kind on a page, or a shared definition everywhere it is used, in one undo step.
 - **Stage readability.** Checks text size (30 px by default) and contrast (7:1 by default) for use on stage, and fixes the whole skin in one step.
 - **Play mode.** Operate the controls on the canvas, including knob and menu overlays.
+- **New in 1.1: displays and envelopes.** An ADSR envelope (draggable curve, one parameter per stage), an LCD readout, a paged grid of tiles with back and next buttons, and switchable page backgrounds. These are new and have not been tried on a real MPC yet; the SDK says to test the envelope on hardware.
+- **New in 1.1: hide a layer.** The eye in the Layers panel hides a widget or component on the canvas while you work. The skin file is not changed.
+- **New in 1.1: film-strip check.** Checks warn when a knob's frame count does not divide its strip picture.
 - **Safe file handling.** Skin files are read and written with key order and duplicate keys preserved, so the MPC reads them exactly as before.
 
 ## More styles
