@@ -55,7 +55,8 @@ nonisolated enum EntryBuilder {
 // MARK: - Library types
 
 nonisolated enum LibraryCategory: String, CaseIterable, Identifiable, Sendable {
-    case knobs = "Knobs", faders = "Faders & Sliders", buttons = "Buttons & Radio", overlays = "Overlays", panels = "Panels & Pages", text = "Text"
+    case knobs = "Knobs", faders = "Faders & Sliders", buttons = "Buttons & Radio", overlays = "Overlays", panels = "Panels & Pages", text = "Text",
+         displays = "Displays & Envelopes"
     var id: String { rawValue }
     var symbol: String {
         switch self {
@@ -65,6 +66,7 @@ nonisolated enum LibraryCategory: String, CaseIterable, Identifiable, Sendable {
         case .buttons: "switch.2"
         case .panels: "rectangle.on.rectangle"
         case .text: "textformat"
+        case .displays: "waveform.path"
         }
     }
 }
@@ -113,7 +115,7 @@ nonisolated enum ComponentLibrary {
 
     static func slug(_ theme: Theme) -> String { theme.id + "-" + theme.accent.argbString.suffix(6) }
 
-    static let items: [LibraryItem] = knobItems + faderItems + buttonItems + stepperItems + overlayItems + panelItems + textItems
+    static let items: [LibraryItem] = knobItems + faderItems + buttonItems + stepperItems + overlayItems + panelItems + textItems + displayItems
 
     static func items(in category: LibraryCategory) -> [LibraryItem] { items.filter { $0.category == category } }
 

@@ -34,6 +34,7 @@ struct NodeInspector: View {
                     .help("Select the first widget inside this component; changes there apply to every use")
             }
             if bindsParameter { bindingSection }
+            if node.type == "Envelope" { envelopeSection }
             geometrySection
             fitComponentButton
             if swappable {
@@ -112,6 +113,30 @@ struct NodeInspector: View {
         guard let nodes = skin.currentTab?.nodes, let at = nodes.firstIndex(where: { $0.id == node.id }),
               nodes.indices.contains(at + 1), nodes[at + 1].depth > node.depth else { return nil }
         return nodes[at + 1]
+    }
+
+    /// The envelope's stages each read their own parameter, stored in the widget's data rather than as a mapping.
+    private var envelopeSection: some View {
+        SectionBox("Envelope stages") {
+            ForEach(skin.params.isEmpty ? [] : EnvelopeShape.adsrKeys, id: \.self) { key in
+                if let text = node.data[key]?.stringValue {
+                    let current = ParameterTable.parameterIndex(of: text)
+                    let title = String(key.dropLast("Handle".count)).capitalized
+                    Picker(title, selection: Binding(
+                        get: { current ?? -1 },
+                        set: { skin.setData(key, .string($0 >= 0 ? "Parameter \($0)" : "Invalid"), on: node) })) {
+                        Text("Unbound").tag(-1)
+                        ForEach(skin.params.parameters) { p in
+                            Text("\(p.index) · \(p.name)").tag(p.index)
+                        }
+                    }
+                }
+            }
+            if skin.params.isEmpty {
+                Text("No params.json found near this skin, so the stages cannot be picked by name.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
     }
 
     private var bindsParameter: Bool { node.handle != nil || ["Knob", "Slider", "Button", "Label"].contains(node.type) || node.isContainer }

@@ -138,8 +138,45 @@ enum CanvasRenderer {
         case "Slider": drawSlider(node, c, &ctx)
         case "Label": drawLabel(node, c, &ctx)
         case "Button": drawButton(node, c, &ctx)
+        case "Envelope": drawEnvelope(node, c, &ctx)
         case "Focus": break
         default: placeholder(node, &ctx)
+        }
+    }
+
+    /// The MPC's draggable envelope: the curve of the four stages (their parameter values in play mode, a sample otherwise).
+    private static func drawEnvelope(_ node: SceneNode, _ c: Context, _ ctx: inout GraphicsContext) {
+        let data = node.data
+        guard data["envelopeType"]?.stringValue == "ADSR" else { placeholder(node, &ctx); return }
+        let r = node.rect
+        ctx.fill(Path(r), with: .color(ARGB.color(data["backgroundColour"]?.stringValue)))
+        let values = EnvelopeShape.adsrKeys.enumerated().map { n, key -> Double in
+            guard let play = c.play, let index = data[key]?.stringValue.flatMap(ParameterTable.parameterIndex(of:)) else {
+                return EnvelopeShape.sample[n]
+            }
+            return play.value(for: index, params: c.skin.params)
+        }
+        let points = EnvelopeShape.adsrPoints(in: r, values: values)
+        guard let first = points.first, let last = points.last else { return }
+        var curve = Path()
+        curve.move(to: first)
+        points.dropFirst().forEach { curve.addLine(to: $0) }
+        var area = curve
+        area.addLine(to: CGPoint(x: last.x, y: r.maxY - 8))
+        area.addLine(to: CGPoint(x: first.x, y: r.maxY - 8))
+        ctx.fill(area, with: .color(ARGB.color(data["fillColour"]?.stringValue)))
+        ctx.stroke(curve, with: .color(ARGB.color(data["lineColour"]?.stringValue)),
+                   style: StrokeStyle(lineWidth: CGFloat(data["lineWidth"]?.intValue ?? 3), lineJoin: .round))
+        let w = CGFloat(data["handleWidth"]?.intValue ?? 15) * 0.6, h = CGFloat(data["handleHeight"]?.intValue ?? 10) * 0.6
+        for p in points.dropFirst().dropLast() {
+            let dot = Path(ellipseIn: CGRect(x: p.x - w / 2, y: p.y - h / 2, width: w, height: h))
+            ctx.fill(dot, with: .color(ARGB.color(data["handleFillColour"]?.stringValue)))
+            ctx.stroke(dot, with: .color(ARGB.color(data["handleLineColour"]?.stringValue)), lineWidth: 2)
+        }
+        if data["envelopeStyle"]?.stringValue == "WithHeader", let name = data["envelopeName"]?.stringValue {
+            let title = ctx.resolve(Text(name).font(.system(size: 13, weight: .semibold))
+                .foregroundColor(ARGB.color(data["highlightColour"]?.stringValue)))
+            ctx.draw(title, at: CGPoint(x: r.minX + 10, y: r.minY + 12), anchor: .leading)
         }
     }
 
