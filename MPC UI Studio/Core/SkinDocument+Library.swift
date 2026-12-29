@@ -20,8 +20,7 @@ final class ImageCache {
     func image(at url: URL) -> CGImage? {
         if let hit = images[url] { return hit }
         if misses.contains(url) { return nil }
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+        guard let image = CGImage.decoded(at: url) else {
             misses.insert(url)
             return nil
         }

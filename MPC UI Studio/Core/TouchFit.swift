@@ -280,8 +280,7 @@ nonisolated enum TouchFit {
     }
 
     static func pixelSize(of png: Data) -> CGSize? {
-        guard let source = CGImageSourceCreateWithData(png as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        guard let image = CGImage.decoded(png) else { return nil }
         return CGSize(width: image.width, height: image.height)
     }
 
@@ -290,7 +289,7 @@ nonisolated enum TouchFit {
     /// nine-patch would mark it; when there is no such run, or it is too short to absorb a shrink, the outer
     /// thirds are kept and the middle third is scaled.
     static func nineSlice(_ png: Data, to size: CGSize) -> Data? {
-        guard let image = cgImage(png) else { return nil }
+        guard let image = CGImage.decoded(png) else { return nil }
         let sw = CGFloat(image.width), sh = CGFloat(image.height)
         let dw = max(1, size.width.rounded()), dh = max(1, size.height.rounded())
         let pixels = rgba(image)
@@ -369,14 +368,9 @@ nonisolated enum TouchFit {
 
     /// The whole picture drawn into `size` (used for an even shrink, where the aspect is already kept).
     static func scaled(_ png: Data, to size: CGSize) -> Data? {
-        guard let image = cgImage(png) else { return nil }
+        guard let image = CGImage.decoded(png) else { return nil }
         let w = max(1, Int(size.width.rounded())), h = max(1, Int(size.height.rounded()))
         return render(width: w, height: h) { $0.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h)) }
-    }
-
-    private static func cgImage(_ png: Data) -> CGImage? {
-        guard let source = CGImageSourceCreateWithData(png as CFData, nil) else { return nil }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
 
     private static func render(width: Int, height: Int, _ draw: (CGContext) -> Void) -> Data? {

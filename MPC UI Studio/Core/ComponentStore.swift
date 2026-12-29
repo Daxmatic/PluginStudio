@@ -507,8 +507,7 @@ final class ComponentStore {
         guard let data = entry["componentData"]?["data"] else { return nil }
         for key in ["filmStrip", "image", "onImage", "thumbImage"] {
             guard let path = data[key]?.stringValue, !path.isEmpty,
-                  let source = CGImageSourceCreateWithURL(folder.appending(path: path) as CFURL, nil),
-                  let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { continue }
+                  let image = CGImage.decoded(at: folder.appending(path: path)) else { continue }
             if key == "filmStrip", let frames = data["numFrames"]?.intValue, frames > 1 {
                 let h = image.height / frames
                 return image.cropping(to: CGRect(x: 0, y: Int(Double(frames - 1) * 0.6) * h, width: image.width, height: h))

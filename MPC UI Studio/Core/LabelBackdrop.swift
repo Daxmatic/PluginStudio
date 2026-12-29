@@ -91,7 +91,7 @@ nonisolated enum LabelBackdrop {
         func image(_ path: String) -> CGImage? {
             if let hit = cache[path] { return hit }
             let url = folder.appending(path: path)
-            let loaded = CGImageSourceCreateWithURL(url as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
+            let loaded = CGImage.decoded(at: url)
             cache[path] = loaded
             return loaded
         }

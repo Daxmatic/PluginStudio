@@ -58,8 +58,7 @@ nonisolated enum ArtworkTint {
 
     /// The tinted PNG, or nil if `data` is not an image.
     static func tinted(_ data: Data, palette: Palette) -> Data? {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { return nil }
+        guard let image = CGImage.decoded(data) else { return nil }
         let w = image.width, h = image.height
         var pixels = [UInt8](repeating: 0, count: w * h * 4)
         let space = CGColorSpace(name: CGColorSpace.sRGB)!
