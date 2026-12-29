@@ -206,7 +206,6 @@ final class ControllerEditor {
             light: MIDITrigger(kind: .note, number: 0)))
     }
 
-    func removeBinding(_ id: UUID) { project.bindings.removeAll { $0.id == id } }
     func removeLED(_ id: UUID) { project.leds.removeAll { $0.id == id } }
 
     func addPort(input: Bool) {

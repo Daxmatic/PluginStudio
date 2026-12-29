@@ -201,8 +201,6 @@ final class MIDIService {
         destinationID = own.first?.id
     }
 
-    func selectDestination(_ id: Int32?) { destinationID = id }
-
     // MARK: Receive
 
     private func receive(_ messages: [MIDIMessage], from sourceID: Int32) {

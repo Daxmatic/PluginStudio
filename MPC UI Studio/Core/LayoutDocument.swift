@@ -280,12 +280,6 @@ final class LayoutDocument {
 
     // MARK: Radio rule
 
-    /// Verdict for a switch bound to a choice parameter.
-    func radioVerdict(for control: LayoutControl) -> RadioLabelRule.Verdict? {
-        guard control.widget == .switch, let p = params.parameter(named: control.param), p.isChoice else { return nil }
-        return RadioLabelRule.evaluate(choices: p.choices)
-    }
-
     struct RadioProblem: Identifiable {
         let id = UUID()
         let page: Int

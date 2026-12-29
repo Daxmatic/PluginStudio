@@ -341,17 +341,6 @@ final class AppModel {
     var canUndo: Bool { studioMode == .layout ? layout?.canUndo == true : skin?.canUndo == true }
     var canRedo: Bool { studioMode == .layout ? layout?.canRedo == true : skin?.canRedo == true }
 
-    /// Start a blank skin inside an existing folder (for example a freshly generated plugin project).
-    func createBlankSkin(in folder: URL) {
-        let skinFolder = folder.appending(path: "skins")
-        let doc = SkinDocument.blank(in: skinFolder)
-        skin = doc
-        projectURL = folder
-        images.invalidate()
-        try? doc.save()
-        section = .studio
-    }
-
     /// Installs an already-built document (used by SwiftUI previews).
     func previewInstall(_ doc: SkinDocument, folder: URL, layout: LayoutDocument? = nil) {
         skin = doc

@@ -108,9 +108,12 @@ struct ParamsCheckerTests {
 
     // MARK: Real plugin
 
-    @Test func shippedPluginDataParsesWithoutErrors() throws {
-        let url = URL(fileURLWithPath: "/Users/dax/Development/projects/audio/mpc-plugins/Biatch/build/params.full.json")
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
+    nonisolated private static let shippedParams = URL(fileURLWithPath: "/Users/dax/Development/projects/audio/mpc-plugins/Biatch/build/params.full.json")
+
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: ParamsCheckerTests.shippedParams.path),
+                   "The Biatch plugin build is not on this machine"))
+    func shippedPluginDataParsesWithoutErrors() throws {
+        let url = Self.shippedParams
         let json = try JSONParser.parse(try Data(contentsOf: url))
         #expect(ParamsChecker.checkData(json).filter { $0.severity == .error }.isEmpty)
         // Normalised defaults computed here agree with the ones the skill's script wrote.

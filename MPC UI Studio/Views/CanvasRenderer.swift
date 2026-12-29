@@ -175,7 +175,7 @@ enum CanvasRenderer {
         }
         if data["envelopeStyle"]?.stringValue == "WithHeader", let name = data["envelopeName"]?.stringValue {
             let title = ctx.resolve(Text(name).font(.system(size: 13, weight: .semibold))
-                .foregroundColor(ARGB.color(data["highlightColour"]?.stringValue)))
+                .foregroundStyle(ARGB.color(data["highlightColour"]?.stringValue)))
             ctx.draw(title, at: CGPoint(x: r.minX + 10, y: r.minY + 12), anchor: .leading)
         }
     }
@@ -184,7 +184,7 @@ enum CanvasRenderer {
         ctx.fill(Path(roundedRect: node.rect, cornerRadius: 6), with: .color(.gray.opacity(0.12)))
         ctx.stroke(Path(roundedRect: node.rect, cornerRadius: 6), with: .color(.gray.opacity(0.55)),
                    style: StrokeStyle(lineWidth: 1, dash: [5, 3]))
-        let text = ctx.resolve(Text(node.type).font(.system(size: 13, weight: .medium)).foregroundColor(.gray))
+        let text = ctx.resolve(Text(node.type).font(.system(size: 13, weight: .medium)).foregroundStyle(.gray))
         ctx.draw(text, at: CGPoint(x: node.rect.midX, y: node.rect.midY), anchor: .center)
     }
 
@@ -265,7 +265,7 @@ enum CanvasRenderer {
         let style = StrokeStyle(lineWidth: max(3, r * 0.16), lineCap: .round)
         ctx.stroke(arc(135, 405), with: .color(.gray.opacity(0.4)), style: style)
         ctx.stroke(arc(135, 135 + 270 * max(0.001, value)), with: .color(Color(red: 0.91, green: 0.12, blue: 0.25)), style: style)
-        let value = ctx.resolve(Text(text).font(.system(size: max(11, r * 0.45), weight: .medium)).foregroundColor(.white))
+        let value = ctx.resolve(Text(text).font(.system(size: max(11, r * 0.45), weight: .medium)).foregroundStyle(.white))
         ctx.draw(value, at: CGPoint(x: rect.midX, y: rect.maxY - rect.height * 0.12), anchor: .center)
     }
 
@@ -302,7 +302,7 @@ enum CanvasRenderer {
             ctx.fill(Path(roundedRect: bar, cornerRadius: 4), with: .color(.gray.opacity(0.4)))
             ctx.fill(Path(roundedRect: CGRect(x: bar.minX, y: bar.minY, width: bar.width * t, height: bar.height), cornerRadius: 4),
                      with: .color(Color(red: 0.91, green: 0.12, blue: 0.25)))
-            let label = ctx.resolve(Text("PARAMETER").font(.system(size: 14, weight: .semibold)).foregroundColor(.white.opacity(0.85)))
+            let label = ctx.resolve(Text("PARAMETER").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white.opacity(0.85)))
             ctx.draw(label, at: CGPoint(x: r.minX + 8, y: r.minY + 14), anchor: .leading)
         }
     }
@@ -354,7 +354,7 @@ enum CanvasRenderer {
         case "Lower Case": shown = string.lowercased()
         default: break
         }
-        let resolved = ctx.resolve(Text(shown).font(.system(size: max(6, height * 0.76), weight: weight)).foregroundColor(colour == .clear ? .white : colour))
+        let resolved = ctx.resolve(Text(shown).font(.system(size: max(6, height * 0.76), weight: weight)).foregroundStyle(colour == .clear ? .white : colour))
         let anchor: UnitPoint, x: CGFloat
         if justification.contains("left") { anchor = .leading; x = rect.minX }
         else if justification.contains("right") { anchor = .trailing; x = rect.maxX }

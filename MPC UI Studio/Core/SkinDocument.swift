@@ -332,23 +332,6 @@ final class SkinDocument {
 
     // MARK: Structure edits
 
-    /// Append a ready-made entry to the current tab's root component.
-    @discardableResult
-    func addEntry(_ entry: JSON) -> String? {
-        guard let tab = currentTab else { return nil }
-        let listPath = tab.rootPath + [.key("componentsData")]
-        var newIndex = 0
-        edit { tree in
-            guard var list = tree.value(at: listPath)?.arrayValue else { return }
-            list.append(entry)
-            newIndex = list.count - 1
-            tree.setValue(.array(list), at: listPath)
-        }
-        let id = "t\(tab.index)/\(newIndex)"
-        selection = [id]
-        return id
-    }
-
     func delete(ids: Set<String>) {
         guard let tab = currentTab else { return }
         // Delete from the highest index so earlier paths stay valid.
@@ -437,9 +420,6 @@ final class SkinDocument {
         guard !relative.isEmpty else { return nil }
         return folder.appending(path: relative)
     }
-
-    /// PNG files in the skin folder (for the asset picker).
-    func availableImages() -> [String] { Self.images(in: folder) }
 
     /// Pictures in a skin folder, as the paths widgets use ("studio/knob.png"), sorted.
     nonisolated static func images(in folder: URL) -> [String] {

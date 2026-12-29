@@ -6,8 +6,8 @@ import Testing
 @MainActor
 struct DesktopLayoutTests {
 
-    private static let fabric = URL(fileURLWithPath: "/Users/dax/Development/projects/audio/mpc-plugins/AIR_Fabric_Select/Plugin Skins")
-    private static var hasFabric: Bool {
+    nonisolated private static let fabric = URL(fileURLWithPath: "/Users/dax/Development/projects/audio/mpc-plugins/AIR_Fabric_Select/Plugin Skins")
+    nonisolated static var hasFabric: Bool {
         FileManager.default.fileExists(atPath: fabric.appending(path: "GUI-Popout.json").path)
     }
 
@@ -17,15 +17,15 @@ struct DesktopLayoutTests {
 
     // MARK: Opening
 
-    @Test func findsTheDesktopFilesInAProject() throws {
-        guard Self.hasFabric else { return }
+    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
+    func findsTheDesktopFilesInAProject() throws {
         let files = SkinDocument.availableFiles(at: Self.fabric)
         #expect(files == [.touch, .desktop, .popout])
         #expect(SkinFileKind.touch.isDesktop == false && SkinFileKind.popout.isDesktop)
     }
 
-    @Test func importedOverlaysAreRecognisedAndReadOnly() throws {
-        guard Self.hasFabric else { return }
+    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
+    func importedOverlaysAreRecognisedAndReadOnly() throws {
         let gui = try SkinDocument.open(Self.fabric, file: .desktop, isEditable: false)
         let keys = SkinScene.importedKeys(in: gui.tui, folder: gui.folder)
         #expect(keys.isSuperset(of: ["knob overlay", "menu overlay"]))
@@ -57,8 +57,8 @@ struct DesktopLayoutTests {
         #expect(panel.currentTab?.canvas.height == 718)
     }
 
-    @Test func desktopTabsUseTheirOwnDesignSize() throws {
-        guard Self.hasFabric else { return }
+    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
+    func desktopTabsUseTheirOwnDesignSize() throws {
         let popout = try SkinDocument.open(Self.fabric, file: .popout, isEditable: false)
         let tab = try #require(popout.currentTab)
         #expect(popout.tabs.count == 1)                          // a desktop file has one tab
@@ -71,8 +71,8 @@ struct DesktopLayoutTests {
         #expect(touch.currentTab?.canvas == MPCScreen.tabArea)
     }
 
-    @Test func desktopWidgetsAreRecognised() throws {
-        guard Self.hasFabric else { return }
+    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
+    func desktopWidgetsAreRecognised() throws {
         let popout = try SkinDocument.open(Self.fabric, file: .popout, isEditable: false)
         let nodes = try #require(popout.currentTab?.nodes)
         let guiKnobs = nodes.filter { $0.type == "GuiKnob" }
@@ -84,16 +84,16 @@ struct DesktopLayoutTests {
         #expect(unknown.isEmpty, "unrecognised widget types: \(unknown.sorted())")
     }
 
-    @Test func theDesktopLayoutHasNoQLinksAndTheTouchUIKeepsThem() throws {
-        guard Self.hasFabric else { return }
+    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
+    func theDesktopLayoutHasNoQLinksAndTheTouchUIKeepsThem() throws {
         #expect(try SkinDocument.open(Self.fabric, file: .popout, isEditable: false).qlinks == nil)
         #expect(try SkinDocument.open(Self.fabric, file: .touch, isEditable: false).qlinks != nil)
     }
 
     // MARK: Saving
 
-    @Test func savingWritesOnlyTheDesktopFileAndKeepsABackup() throws {
-        guard Self.hasFabric else { return }
+    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
+    func savingWritesOnlyTheDesktopFileAndKeepsABackup() throws {
         let folder = temp()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let original = try Data(contentsOf: Self.fabric.appending(path: "GUI.json"))
