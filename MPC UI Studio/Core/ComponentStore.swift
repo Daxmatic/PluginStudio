@@ -180,13 +180,32 @@ final class ComponentStore {
         guard !usable.isEmpty else { throw ComponentStoreError.nothingToSave }
 
         let origin = CGPoint(x: usable.map(\.rect.minX).min() ?? 0, y: usable.map(\.rect.minY).min() ?? 0)
-        let union = usable.dropFirst().reduce(usable[0].rect) { $0.union($1.rect) }
+
+        // Knobs, buttons and focus frames of one component share a size, so they look like one control.
+        let reference = Self.matchedSize(of: usable)
+        var resized: [String: Data] = [:]
+        var finalRects: [CGRect] = []
 
         // Entries in paint order, positions relative to the group's top-left.
         var entries: [JSON] = []
         for node in usable.sorted(by: { Self.listIndex($0) < Self.listIndex($1) }) {
             guard var entry = skin.tui.value(at: node.path) else { continue }
-            ComponentCapture.setBounds(node.rect.offsetBy(dx: -origin.x, dy: -origin.y), on: &entry)
+            let relative = node.rect.offsetBy(dx: -origin.x, dy: -origin.y)
+            ComponentCapture.setBounds(relative, on: &entry)
+            if let reference, Self.sizeMatches(node), node.sharedDefinition == nil, node.boundsKind == "Absolute" {
+                let factor = min(max(min(reference.width / node.rect.width, reference.height / node.rect.height), 0.25), ComponentScaling.maxFactor)
+                if abs(factor - 1) > 0.01 {
+                    var own: [String: Data] = [:]
+                    for path in ComponentCapture.imagePaths(in: entry) {
+                        if let url = skin.imageURL(path), let data = try? Data(contentsOf: url) { own[path] = data }
+                    }
+                    let scaled = ComponentScaling.scaled(GeneratedComponent(assets: own, entries: [entry], bounds: relative), by: factor,
+                                                         centredOn: CGPoint(x: relative.midX, y: relative.midY))
+                    resized.merge(scaled.assets) { current, _ in current }
+                    entry = scaled.entries.first ?? entry
+                }
+            }
+            finalRects.append(ComponentCapture.boundsRect(of: entry) ?? relative)
             if liftedFromDefinition, entry["componentData"]?["data"]?["handleName"]?.stringValue == "Data" {
                 // Inside the definition the widget reads the component's Data handle; on its own it
                 // needs a parameter. Using "Parameter 0" as the placeholder, rebound when inserted.
@@ -195,6 +214,17 @@ final class ComponentStore {
                                at: [.key("handle remapping")])
             }
             entries.append(entry)
+        }
+        // Resizing around each centre can leave the group's top-left behind the origin: measure the result.
+        var finalUnion = finalRects.dropFirst().reduce(finalRects.first ?? .zero) { $0.union($1) }
+        if finalUnion.minX != 0 || finalUnion.minY != 0 {
+            // Move everything back so the group's top-left is (0, 0) again.
+            for i in entries.indices {
+                if let rect = ComponentCapture.boundsRect(of: entries[i]) {
+                    ComponentCapture.setBounds(rect.offsetBy(dx: -finalUnion.minX, dy: -finalUnion.minY), on: &entries[i])
+                }
+            }
+            finalUnion = finalUnion.offsetBy(dx: -finalUnion.minX, dy: -finalUnion.minY)
         }
 
         // Copy the artwork and point the entries at the copies.
@@ -213,6 +243,13 @@ final class ComponentStore {
         let imageSources = entries.flatMap { ComponentCapture.imagePaths(in: $0) }
             + definitions.flatMap { ComponentCapture.imagePaths(in: $0.value) }
         for (i, path) in imageSources.enumerated() where table[path] == nil {
+            if let data = resized[path] {
+                // Artwork redrawn for the matched size: written from memory, not copied from the skin.
+                let flat = "\(i)-\((path as NSString).lastPathComponent)"
+                try data.write(to: assets.appending(path: flat))
+                table[path] = "assets/\(flat)"
+                continue
+            }
             guard let source = skin.imageURL(path), fm.fileExists(atPath: source.path) else { continue }
             let flat = "\(i)-\(source.lastPathComponent)"
             try fm.copyItem(at: source, to: assets.appending(path: flat))
@@ -229,7 +266,7 @@ final class ComponentStore {
         let document = JSON.object(JSONObject(pairs: [
             ("version", .int(1)), ("name", .string(name)),
             ("source", .string(skin.folder.deletingLastPathComponent().lastPathComponent)),
-            ("width", .double(union.width)), ("height", .double(union.height)),
+            ("width", .double(finalUnion.width)), ("height", .double(finalUnion.height)),
             ("parameters", .array(handles.map { .string($0) })),
             ("replacementStrings", .array(strings)),
             ("definitions", .array(definitions.map {
@@ -241,6 +278,22 @@ final class ComponentStore {
         reload()
         guard let saved = components.first(where: { $0.id == id }) else { throw ComponentStoreError.damaged }
         return saved
+    }
+
+    /// Knobs, buttons and focus frames: the widgets that are made the same size inside one saved component.
+    private static func sizeMatches(_ node: SceneNode) -> Bool {
+        node.type == "Focus" || node.category == .knob || node.category == .button
+    }
+
+    /// The size they are matched to: the first knob's, else the largest of them. Nil when fewer than two
+    /// of them differ in size (a single widget is saved as it is).
+    private static func matchedSize(of nodes: [SceneNode]) -> CGSize? {
+        let group = nodes.filter { sizeMatches($0) && $0.sharedDefinition == nil && $0.boundsKind == "Absolute" && $0.rect.width > 0 && $0.rect.height > 0 }
+        guard group.count > 1 else { return nil }
+        let reference = group.first { $0.category == .knob }?.rect.size
+            ?? group.max { $0.rect.width * $0.rect.height < $1.rect.width * $1.rect.height }?.rect.size
+        guard let reference, group.contains(where: { abs($0.rect.width - reference.width) > 1 || abs($0.rect.height - reference.height) > 1 }) else { return nil }
+        return reference
     }
 
     private static func listIndex(_ node: SceneNode) -> Int {
