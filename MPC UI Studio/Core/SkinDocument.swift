@@ -55,6 +55,10 @@ final class SkinDocument {
     private var gestureOpen = false
 
     var canUndo: Bool { !undoStack.isEmpty }
+    /// The skin now and in every undo and redo step: the pictures they name must stay on disk.
+    var treesInHistory: [JSON] {
+        ([snapshot] + undoStack + redoStack).flatMap { [$0.tui] + ($0.qlinks.map { [$0] } ?? []) }
+    }
     var canRedo: Bool { !redoStack.isEmpty }
 
     var currentTab: SkinTab? { tabs.indices.contains(currentTabIndex) ? tabs[currentTabIndex] : nil }

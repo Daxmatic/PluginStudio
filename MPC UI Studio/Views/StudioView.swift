@@ -117,7 +117,7 @@ struct StudioView: View {
             Button("Customize as skin") { model.customizeGeneratedUI() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("The generated UI is copied into the project's skins/ folder. From then on builds use skins/ and ignore ui.json. You can go back to ui.json at any time; your skin is kept, not deleted.")
+            Text("The generated UI is copied into the project's skins/ folder. From then on builds use skins/ and ignore ui.json. You can go back to ui.json at any time.")
         }
     }
 
@@ -135,7 +135,7 @@ struct StudioView: View {
             Button("Use ui.json") { model.useGeneratedUIAgain() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("skins/ is renamed (not deleted), so the next build generates the UI from ui.json. Your skin edits are kept in the renamed folder.")
+            Text("skins/ is renamed, so the next build generates the UI from ui.json. That build moves the renamed folder to the Trash, so you can still get it back from there.")
         }
     }
 

@@ -92,7 +92,7 @@ nonisolated struct PluginProject: Sendable {
         try fm.copyItem(at: generated, to: skinsFolder)
     }
 
-    /// Put skins/ away (renamed, not deleted) so the next build generates the UI from ui.json again.
+    /// Put skins/ away (renamed) so the next build generates the UI from ui.json again. That build moves it to the Trash (SkinCleanup).
     @discardableResult
     func returnToGeneratedUI() throws -> URL {
         guard fm.fileExists(atPath: skinsFolder.path) else { throw ProjectError.notHandWritten }

@@ -69,6 +69,9 @@ final class BuildRunner {
     private(set) var deploySucceeded: Bool?
 
     @ObservationIgnored private var currentHandle: ProcessHandle?
+    /// Runs just before the Build step, with the project folder; its lines open the step's log.
+    /// The app cleans up skins/ here, so old pictures and set-aside skins don't reach the MPC.
+    @ObservationIgnored var beforeBuild: ((URL) -> [String])?
 
     init() {
         let defaults = UserDefaults.standard
@@ -105,6 +108,7 @@ final class BuildRunner {
         let i = index(kind)
         steps[i].state = .running
         steps[i].log = []
+        if kind == .build, let lines = beforeBuild?(project) { steps[i].log += lines }
 
         if kind == .params { return await runParameterCheck(project: project, tc: tc, step: i) }
 

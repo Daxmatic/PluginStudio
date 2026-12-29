@@ -82,7 +82,7 @@ struct StylesView: View {
             Button("Customize and apply") { run(request, customizing: true) }
             Button("Cancel", role: .cancel) {}
         } message: { request in
-            Text("The generated UI is copied into the project's skins/ folder, then \(request.style.title) is applied. Builds then use skins/ and ignore ui.json. Your original is kept, not deleted.")
+            Text("The generated UI is copied into the project's skins/ folder, then \(request.style.title) is applied. Builds then use skins/ and ignore ui.json. ui.json itself is not changed.")
         }
     }
 

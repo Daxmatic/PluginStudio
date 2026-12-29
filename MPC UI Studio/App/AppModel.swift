@@ -78,6 +78,7 @@ final class AppModel {
         let config = ToolchainConfig()
         toolchain = config
         agent = AgentSession(workingDirectory: config.projectsURL)
+        build.beforeBuild = { [weak self] project in self?.cleanUpSkins(in: project) ?? [] }
     }
 
     /// The toolchain is verified and the chosen agent engine can run (CLI found, or an API key stored).
@@ -234,14 +235,14 @@ final class AppModel {
         }
     }
 
-    /// Put skins/ away (it is renamed, not deleted) so builds generate the UI from ui.json again.
+    /// Put skins/ away (renamed; the next build moves it to the Trash) so builds generate the UI from ui.json again.
     func useGeneratedUIAgain() {
         guard let project = pluginProject else { return }
         do {
             if skin?.isDirty == true { try skin?.save() }
             let away = try project.returnToGeneratedUI()
             openProject(project.root)
-            statusMessage = "Builds use ui.json again. Your skin is kept as \(away.lastPathComponent)."
+            statusMessage = "Builds use ui.json again. Your skin was renamed \(away.lastPathComponent); the next build moves it to the Trash."
         } catch {
             lastError = error.localizedDescription
         }

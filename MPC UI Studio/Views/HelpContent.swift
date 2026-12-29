@@ -216,7 +216,7 @@ struct HelpTopic: Identifiable, Hashable {
         .bullets([
             "Set the smallest text size (22–48 px) and the contrast you want on the touch screen. The defaults are 30 px and 7:1.",
             "Fix stage readability enlarges text boxes and recolours text that falls short. One undo reverts it.",
-            "Fix all pages to SDK values (Checks panel, or Edit menu) fixes every page at once: text size and contrast, touch targets of at least 48 px, widgets outside the tab, and radio captions over three characters. It also reaches inside shared components: the segments of a switch are spread evenly across the slot at the SDK's size (56 px tall, 8 px apart), and pictures that don't match their widget are redrawn at its size, with corners and icons kept sharp (saved as new files; the originals stay). One undo reverts it all. Problems that need your decision, such as a parameter that does not exist or a missing image, are only reported.",
+            "Fix all pages to SDK values (Checks panel, or Edit menu) fixes every page at once: text size and contrast, touch targets of at least 48 px, widgets outside the tab, and radio captions over three characters. It also reaches inside shared components: the segments of a switch are spread evenly across the slot at the SDK's size (56 px tall, 8 px apart), and pictures that don't match their widget are redrawn at its size, with corners and icons kept sharp (saved as new files; the next build moves the unused originals to the Trash). One undo reverts it all. Problems that need your decision, such as a parameter that does not exist or a missing image, are only reported.",
             "Desktop layouts keep the standard 16 px on-screen rule."
         ])
     ])
@@ -243,6 +243,7 @@ struct HelpTopic: Identifiable, Hashable {
     static let build = HelpTopic(id: "build", title: "Build and install", symbol: "hammer", blocks: [
         .text("Build runs the SDK's steps for the selected project: build, test in the host simulator, and validate. Run them in order. Each step shows its log, and you can open the output folder."),
         .bullets([
+            "Before it compiles, Build tidies the project: pictures in skins/ that no skin file uses any more (an earlier style, pictures replaced by Fix all, deleted widgets) and old skins.off folders go to the Trash, so only what the plugin shows is installed. browser_images/ is never touched, and pictures still in your undo history are kept. The Build log lists what was moved.",
             "Turn on Also build for the MPC desktop software to include the desktop build.",
             "Find MPCs looks for your MPC on the network.",
             "Install… asks you to confirm before anything is sent to the MPC.",
