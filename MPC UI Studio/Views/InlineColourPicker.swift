@@ -13,6 +13,7 @@ struct InlineColourPicker: View {
     @State private var hue = 0.0
     @State private var saturation = 0.0
     @State private var brightness = 0.0
+    @State private var alpha = 1.0
     @State private var hexText = ""
 
     var body: some View {
@@ -21,6 +22,12 @@ struct InlineColourPicker: View {
                 .frame(height: 120)
             HueBar(hue: $hue).frame(height: 16)
             HStack {
+                Text("Opacity").font(.caption)
+                Slider(value: $alpha, in: 0...1)
+                Text(alpha, format: .percent.precision(.fractionLength(0))).font(.caption).monospacedDigit()
+                    .frame(width: 40, alignment: .trailing)
+            }
+            HStack {
                 Text("Hex").font(.caption)
                 TextField("rrggbb", text: $hexText)
                     .textFieldStyle(.roundedBorder).font(.system(.caption, design: .monospaced))
@@ -28,11 +35,14 @@ struct InlineColourPicker: View {
             }
         }
         .onAppear(perform: load)
-        .onChange(of: colour) { _, new in if new.hex != RGBA(h: hue, s: saturation, b: brightness).hex { load() } }
+        .onChange(of: colour) { _, new in if new.argbString != current.argbString { load() } }
         .onChange(of: hue) { push() }
         .onChange(of: saturation) { push() }
         .onChange(of: brightness) { push() }
+        .onChange(of: alpha) { push() }
     }
+
+    private var current: RGBA { RGBA(h: hue, s: saturation, b: brightness).withAlpha(alpha) }
 
     private func load() {
         let value = colour.hsb
@@ -40,12 +50,13 @@ struct InlineColourPicker: View {
         if value.s > 0 && value.b > 0 { hue = value.h }
         saturation = value.s
         brightness = value.b
+        alpha = colour.a
         hexText = colour.hex
     }
 
     private func push() {
-        let new = RGBA(h: hue, s: saturation, b: brightness)
-        guard new.hex != colour.hex else { return }
+        let new = current
+        guard new.argbString != colour.argbString else { return }
         colour = new
         hexText = new.hex
     }
@@ -53,7 +64,7 @@ struct InlineColourPicker: View {
     private func commitHex() {
         let text = hexText.trimmingCharacters(in: CharacterSet(charactersIn: "# ")).lowercased()
         guard text.count == 6, let value = UInt32(text, radix: 16) else { hexText = colour.hex; return }
-        colour = RGBA(value)
+        colour = RGBA(value, alpha: colour.a)
     }
 }
 

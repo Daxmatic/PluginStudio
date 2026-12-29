@@ -27,26 +27,12 @@ struct ThemePicker: View {
                 .labelsHidden()
                 .help("The colours new library widgets are drawn in")
             }
-            ThemeSwatches(theme: model.theme)
+            Text(model.theme.tagline).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             ThemeEditor()
-            Text("Accent").font(.caption).foregroundStyle(.secondary)
-            FlowLayout(spacing: 8) {
-                ForEach(Theme.accentChoices, id: \.name) { choice in
-                    Button {
-                        model.theme = model.theme.withAccent(choice.colour)
-                    } label: {
-                        Circle().fill(choice.colour.color).frame(width: 22, height: 22)
-                            .overlay(Circle().strokeBorder(.white.opacity(model.theme.accent == choice.colour ? 0.9 : 0), lineWidth: 2))
-                            .overlay(Circle().strokeBorder(.black.opacity(0.25)))
-                    }
-                    .buttonStyle(.plain)
-                    .help(choice.name)
-                }
-            }
         }
     }
 
-    /// Picking a theme takes its own accent too; the accent dots change it afterwards.
+    /// Picking a theme takes its own accent too; Edit colours changes it afterwards.
     private var themeID: Binding<String> {
         Binding(
             get: { model.themeBase.id },
@@ -58,22 +44,6 @@ struct ThemePicker: View {
     private func options(_ themes: [Theme]) -> some View {
         ForEach(themes) { theme in
             Text(theme.name).tag(theme.id)
-        }
-    }
-}
-
-/// The chosen theme at a glance: its colours and what it is.
-private struct ThemeSwatches: View {
-    let theme: Theme
-
-    var body: some View {
-        HStack(spacing: 8) {
-            HStack(spacing: 3) {
-                ForEach(Array([theme.page, theme.panel, theme.capTop, theme.text, theme.accent].enumerated()), id: \.offset) { _, colour in
-                    Circle().fill(colour.color).frame(width: 14, height: 14).overlay { Circle().strokeBorder(.black.opacity(0.2)) }
-                }
-            }
-            Text(theme.tagline).font(.caption).foregroundStyle(.secondary).lineLimit(1)
         }
     }
 }

@@ -40,6 +40,18 @@ struct ThemeEditor: View {
                     .buttonStyle(.plain)
                 }
                 InlineColourPicker(colour: Binding(get: { colour(of: role) }, set: { set($0, for: role) }))
+                if role == .accent {
+                    FlowLayout(spacing: 8) {
+                        ForEach(Theme.accentChoices, id: \.name) { choice in
+                            Button { set(choice.colour, for: .accent) } label: {
+                                Circle().fill(choice.colour.color).frame(width: 20, height: 20)
+                                    .overlay { Circle().strokeBorder(.black.opacity(0.25)) }
+                            }
+                            .buttonStyle(.plain)
+                            .help(choice.name)
+                        }
+                    }
+                }
                 HStack {
                     Text("Outline width").font(.caption)
                     Slider(value: width, in: 0.5...4, step: 0.25)
