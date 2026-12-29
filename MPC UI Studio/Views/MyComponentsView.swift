@@ -15,6 +15,8 @@ struct MyComponentsView: View {
 
     @State private var naming = false
     @State private var newName = ""
+    /// The one group that is open; the others are folded to a heading. Nil until you open one.
+    @State private var openKind: String?
     @State private var renaming: SavedComponent?
     @State private var renameText = ""
 
@@ -27,6 +29,12 @@ struct MyComponentsView: View {
         let byKind = Dictionary(grouping: store.components, by: \.kind)
         return order.compactMap { kind in byKind[kind].map { (kind, $0) } }
             + byKind.keys.filter { !order.contains($0) }.sorted().map { ($0, byKind[$0] ?? []) }
+    }
+
+    /// The open group: the one you chose, else the first. An empty choice means everything is folded.
+    private var openKindResolved: String? {
+        if let openKind { return openKind.isEmpty ? nil : openKind }
+        return groups.first?.kind
     }
 
     var body: some View {
@@ -42,8 +50,22 @@ struct MyComponentsView: View {
                         .frame(maxWidth: .infinity)
                 } else {
                     ForEach(groups, id: \.kind) { group in
-                        Text("\(group.kind) · \(group.items.count)")
-                            .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        let isOpen = openKindResolved == group.kind
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.15)) { openKind = isOpen ? "" : group.kind }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                                    .rotationEffect(.degrees(isOpen ? 90 : 0)).frame(width: 12)
+                                Text("\(group.kind) · \(group.items.count)").font(.callout.weight(.semibold))
+                                Spacer(minLength: 0)
+                            }
+                            .foregroundStyle(.secondary)
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .help(isOpen ? "Fold \(group.kind)" : "Show \(group.kind); the other groups fold")
+                        if isOpen {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {
                             ForEach(group.items) { component in
                                 SavedComponentCard(component: component, store: store, theme: model.theme) { model.insert(component) }
@@ -54,6 +76,7 @@ struct MyComponentsView: View {
                                         Button("Delete", role: .destructive) { store.delete(component) }
                                     }
                             }
+                        }
                         }
                     }
                 }
