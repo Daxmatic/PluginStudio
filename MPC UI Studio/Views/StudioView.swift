@@ -45,7 +45,7 @@ struct StudioView: View {
     }
 
     enum RightTab: String, CaseIterable, Identifiable {
-        case inspector = "Inspector", library = "Library", qlinks = "Q-Links", params = "Params", checks = "Checks"
+        case inspector = "Inspector", library = "Library", qlinks = "Q-Links", params = "Params", presets = "Presets", checks = "Checks"
         var id: String { rawValue }
         var symbol: String {
             switch self {
@@ -53,6 +53,7 @@ struct StudioView: View {
             case .library: "square.grid.2x2"
             case .qlinks: "dial.medium"
             case .params: "list.bullet.rectangle"
+            case .presets: "music.note.list"
             case .checks: "checkmark.shield"
             }
         }
@@ -217,6 +218,7 @@ struct StudioView: View {
                 case .library: LibraryView(skin: skin)
                 case .qlinks: QLinksPanel(skin: skin)
                 case .params: ParamsPanel(skin: skin, playState: playState, playing: $playing)
+                case .presets: PresetsPanel(skin: skin)
                 case .checks: ScrollView { IssuesPanel(skin: skin).padding(14) }
                 }
             }
