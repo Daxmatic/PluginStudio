@@ -20,6 +20,8 @@ enum CanvasRenderer {
         let showSidebarZone: Bool
         /// True while the Q-Links panel is open: the focus frames are what gets edited, widgets are only shown.
         var editFrames = false
+        /// The rubber band being dragged over empty canvas to select widgets.
+        var marquee: CGRect? = nil
         /// Live values when Play mode is on; nil = the static edit-mode look.
         var play: PlayState? = nil
     }
@@ -66,6 +68,10 @@ enum CanvasRenderer {
             }
         }
         if c.play == nil, !c.editFrames { drawSelection(c, in: &ctx) }
+        if let band = c.marquee {
+            ctx.fill(Path(band), with: .color(.accentColor.opacity(0.10)))
+            ctx.stroke(Path(band), with: .color(.accentColor), style: StrokeStyle(lineWidth: 1 / c.zoom, dash: [4 / c.zoom, 3 / c.zoom]))
+        }
     }
 
     // MARK: Selection

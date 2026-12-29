@@ -33,6 +33,7 @@ struct CanvasView: View {
         case resize(CanvasRenderer.Handle, original: CGRect, id: String)
         case frameMove(index: Int, original: CGRect, all: [CGRect])
         case frameResize(CanvasRenderer.Handle, index: Int, original: CGRect, all: [CGRect])
+        case marquee(start: CGPoint, base: Set<String>)
         case none
     }
 
@@ -40,6 +41,7 @@ struct CanvasView: View {
     @State private var playDrag: PlayDrag?
     @State private var frameUndoMark = 0
     @State private var frameChanged = false
+    @State private var marquee: CGRect?
     @AppStorage("qlinkFramesAutoFit") private var autoFit = true
     @FocusState private var focused: Bool
 
@@ -60,7 +62,7 @@ struct CanvasView: View {
                         CanvasRenderer.draw(
                             .init(skin: skin, images: model.images, tab: tab, zoom: zoom,
                                   showQLinkBounds: showQLinkBounds, showSidebarZone: showSidebarZone,
-                                  editFrames: editFrames && play == nil, play: play),
+                                  editFrames: editFrames && play == nil, marquee: marquee, play: play),
                             in: &ctx)
                     }
                     .frame(width: tab.canvas.width * zoom, height: tab.canvas.height * zoom)
@@ -161,6 +163,11 @@ struct CanvasView: View {
                 case .resize(let handle, let original, let id):
                     skin.beginGesture()
                     skin.setRect(id: id, to: handle.resized(original, by: delta))
+                case .marquee(let origin, let base):
+                    let band = CGRect(x: min(origin.x, origin.x + delta.width), y: min(origin.y, origin.y + delta.height),
+                                      width: abs(delta.width), height: abs(delta.height))
+                    marquee = band
+                    skin.selection = base.union(nodesInBand(band))
                 case .frameMove(let index, let original, let all):
                     writeFrame(index, original.offsetBy(dx: delta.width, dy: delta.height), of: all, delta: delta)
                 case .frameResize(let handle, let index, let original, let all):
@@ -172,6 +179,7 @@ struct CanvasView: View {
                 playDrag = nil
                 skin.endGesture()
                 dragMode = nil
+                marquee = nil
                 if frameChanged {
                     frameChanged = false
                     // Fit the page's components to the new frames, as part of the same undo step.
@@ -213,7 +221,11 @@ struct CanvasView: View {
             return
         }
         let extend = NSEvent.modifierFlags.contains(.shift) || NSEvent.modifierFlags.contains(.command)
-        if let hit = skin.hitTest(point) {
+        // A page-sized picture or panel behind everything is not worth grabbing: dragging on it (or with Option held,
+        // anywhere) draws a rubber band instead. Such a backdrop can still be picked in the Layers list.
+        let canvasArea = (skin.currentTab?.canvas.width ?? 1) * (skin.currentTab?.canvas.height ?? 1)
+        let forceBand = NSEvent.modifierFlags.contains(.option)
+        if !forceBand, let hit = skin.hitTest(point), hit.rect.width * hit.rect.height < canvasArea * 0.5 {
             if extend {
                 if skin.selection.contains(hit.id) { skin.selection.remove(hit.id) } else { skin.selection.insert(hit.id) }
             } else if !skin.selection.contains(hit.id) {
@@ -221,9 +233,23 @@ struct CanvasView: View {
             }
             dragMode = .move(applied: .zero)
         } else {
+            // Empty canvas: drag a rubber band to select everything it covers (Shift or ⌘ adds to the selection).
             if !extend { skin.selection = [] }
-            dragMode = DragMode.none
+            dragMode = .marquee(start: point, base: extend ? skin.selection : [])
         }
+    }
+
+    /// The components a rubber band covers: those with at least half of their area inside it, with their parts.
+    private func nodesInBand(_ band: CGRect) -> Set<String> {
+        guard band.width >= 2 || band.height >= 2 else { return [] }
+        var ids = Set<String>()
+        for node in skin.currentTab?.nodes ?? [] where node.depth == 0 && !skin.isHidden(node) && node.type != "Focus" {
+            let area = node.rect.width * node.rect.height
+            let overlap = node.rect.intersection(band)
+            guard !overlap.isNull, area > 0, overlap.width * overlap.height >= area * 0.5 else { continue }
+            ids.formUnion(skin.family(of: node.id))
+        }
+        return ids
     }
 
     // MARK: Keyboard

@@ -56,7 +56,7 @@ struct QLinkFramesSection: View {
                         .help("One more area, around the next \(rows ? "row" : "column") (at most \(QLinks.maxAreas), one per bank of four knobs)")
                     Button("Remove last area") { apply(Array(frames.dropLast())) }
                         .disabled(frames.isEmpty)
-                    Button("Rebuild from layout") {
+                    Button("Rebuild rectangles") {
                         let rebuilt = QLinks.areasMatchingLayout(tab, rows: rows)
                         apply(rebuilt.isEmpty ? QLinks.groupBounds(rows: rows).compactMap(RectString.parse) : rebuilt)
                         skin.frameSelection = nil
