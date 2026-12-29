@@ -6,9 +6,44 @@ import Testing
 @MainActor
 struct DesktopLayoutTests {
 
-    nonisolated private static let fabric = URL(fileURLWithPath: "/Users/dax/Development/projects/audio/mpc-plugins/AIR_Fabric_Select/Plugin Skins")
-    nonisolated static var hasFabric: Bool {
-        FileManager.default.fileExists(atPath: fabric.appending(path: "GUI-Popout.json").path)
+    /// A small project with all three kinds of skin file, built here so the tests never depend on another plugin's folder:
+    /// a touch skin with Q-Links, and two desktop layouts with desktop widgets and an overlay imported from a shared file.
+    private func makeProject() throws -> URL {
+        let project = temp()
+        try FileManager.default.createDirectory(at: project, withIntermediateDirectories: true)
+
+        let touch = SkinDocument(folder: project, tui: SkinTemplates.blankTUI(tabName: "Main", background: "ff1e1d1e"),
+                                 qlinks: nil, params: ParameterTable())
+        var options = LibraryOptions()
+        options.parameter = 1
+        let knob = try #require(ComponentLibrary.items.first { $0.id == "knob-arc" }?.make(.glowOnNight, options))
+        try AssetWriter.write(knob.assets, into: project)
+        touch.addComponent(knob)
+        // A skin with a knob has Q-Links; the document writes them next to the skin.
+        touch.edit({ _ in }, qlinks: { _ in })
+        try touch.save()
+
+        // The overlays a desktop skin imports from a shared file.
+        let overlays = #"{"componentDefinitions":{"localComponentDefinitions":[{"key":"knob overlay","value":{}},{"key":"menu overlay","value":{}}]}}"#
+        try Data(overlays.utf8).write(to: project.appending(path: "Overlays.json"))
+
+        for kind in [SkinFileKind.desktop, .popout] {
+            let doc = try SkinDocument.createDesktopLayout(kind, at: project)
+            doc.edit { tree in
+                tree.setValue(.array([.string("Overlays.json")]),
+                              at: [.key("pageData"), .key("componentDefinitions"), .key("importFiles")])
+            }
+            var x: CGFloat = 40
+            for type in ["GuiKnob", "GuiKnob", "GuiButton", "GuiButton", "knob overlay"] {
+                let data = JSON.object(JSONObject(pairs: [("version", .int(1))]))
+                let rect = CGRect(x: x, y: 60, width: 80, height: 80)
+                doc.addComponent(GeneratedComponent(
+                    entries: [EntryBuilder.entry(name: type, type: type, data: data, rect: rect, parameter: 2)], bounds: rect))
+                x += 100
+            }
+            try doc.save()
+        }
+        return project
     }
 
     private func temp() -> URL {
@@ -17,19 +52,22 @@ struct DesktopLayoutTests {
 
     // MARK: Opening
 
-    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
-    func findsTheDesktopFilesInAProject() throws {
-        let files = SkinDocument.availableFiles(at: Self.fabric)
+    @Test func findsTheDesktopFilesInAProject() throws {
+        let project = try makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let files = SkinDocument.availableFiles(at: project)
         #expect(files == [.touch, .desktop, .popout])
         #expect(SkinFileKind.touch.isDesktop == false && SkinFileKind.popout.isDesktop)
     }
 
-    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
-    func importedOverlaysAreRecognisedAndReadOnly() throws {
-        let gui = try SkinDocument.open(Self.fabric, file: .desktop, isEditable: false)
+    @Test func importedOverlaysAreRecognisedAndReadOnly() throws {
+        let project = try makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let gui = try SkinDocument.open(project, file: .desktop, isEditable: false)
         let keys = SkinScene.importedKeys(in: gui.tui, folder: gui.folder)
         #expect(keys.isSuperset(of: ["knob overlay", "menu overlay"]))
         let imported = gui.tabs.flatMap(\.nodes).filter(\.isImported)
+        #expect(!imported.isEmpty)
         for node in imported { #expect(node.category == .overlay && !node.isContainer) }
         #expect(gui.tabs.flatMap(\.nodes).filter { $0.category == .other }.allSatisfy { !keys.contains($0.type) })
     }
@@ -57,26 +95,29 @@ struct DesktopLayoutTests {
         #expect(panel.currentTab?.canvas.height == 718)
     }
 
-    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
-    func desktopTabsUseTheirOwnDesignSize() throws {
-        let popout = try SkinDocument.open(Self.fabric, file: .popout, isEditable: false)
+    @Test func desktopTabsUseTheirOwnDesignSize() throws {
+        let project = try makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let popout = try SkinDocument.open(project, file: .popout, isEditable: false)
         let tab = try #require(popout.currentTab)
         #expect(popout.tabs.count == 1)                          // a desktop file has one tab
         #expect(tab.canvas.size != MPCScreen.tabArea.size)       // not the 1280 × 628 touch screen
         #expect(tab.canvas.width > 1280)
         #expect(tab.scale > 0)
-        #expect(tab.nodes.count > 100)
+        #expect(tab.nodes.count == 5)
 
-        let touch = try SkinDocument.open(Self.fabric, file: .touch, isEditable: false)
+        let touch = try SkinDocument.open(project, file: .touch, isEditable: false)
         #expect(touch.currentTab?.canvas == MPCScreen.tabArea)
     }
 
-    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
-    func desktopWidgetsAreRecognised() throws {
-        let popout = try SkinDocument.open(Self.fabric, file: .popout, isEditable: false)
+    @Test func desktopWidgetsAreRecognised() throws {
+        let project = try makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let popout = try SkinDocument.open(project, file: .popout, isEditable: false)
         let nodes = try #require(popout.currentTab?.nodes)
         let guiKnobs = nodes.filter { $0.type == "GuiKnob" }
         #expect(!guiKnobs.isEmpty)
+        #expect(guiKnobs.count == 2)
         #expect(guiKnobs.allSatisfy { $0.category == .knob && !$0.isContainer })
         #expect(nodes.filter { $0.type == "GuiButton" }.allSatisfy { $0.category == .button })
         // Everything the file uses is either a known widget or one of its own components.
@@ -84,19 +125,23 @@ struct DesktopLayoutTests {
         #expect(unknown.isEmpty, "unrecognised widget types: \(unknown.sorted())")
     }
 
-    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
-    func theDesktopLayoutHasNoQLinksAndTheTouchUIKeepsThem() throws {
-        #expect(try SkinDocument.open(Self.fabric, file: .popout, isEditable: false).qlinks == nil)
-        #expect(try SkinDocument.open(Self.fabric, file: .touch, isEditable: false).qlinks != nil)
+    @Test func theDesktopLayoutHasNoQLinksAndTheTouchUIKeepsThem() throws {
+        let project = try makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        #expect(try SkinDocument.open(project, file: .popout, isEditable: false).qlinks == nil)
+        #expect(try SkinDocument.open(project, file: .touch, isEditable: false).qlinks != nil)
     }
 
     // MARK: Saving
 
-    @Test(.enabled(if: DesktopLayoutTests.hasFabric, "The AIR Fabric Select skin is not on this machine"))
-    func savingWritesOnlyTheDesktopFileAndKeepsABackup() throws {
+    @Test func savingWritesOnlyTheDesktopFileAndKeepsABackup() throws {
+        let project = try makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        // Only the desktop file is copied, so a touch skin and Q-Links must not appear next to it.
         let folder = temp()
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let original = try Data(contentsOf: Self.fabric.appending(path: "GUI.json"))
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let original = try Data(contentsOf: project.appending(path: "GUI.json"))
         try original.write(to: folder.appending(path: "GUI.json"))
 
         let doc = try SkinDocument.open(folder, file: .desktop)

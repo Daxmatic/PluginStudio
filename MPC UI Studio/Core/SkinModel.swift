@@ -210,8 +210,10 @@ nonisolated enum SkinScene {
         var keys: Set<String> = []
         let files = root["pageData"]?["componentDefinitions"]?["importFiles"]?.arrayValue ?? []
         for file in files {
+            // `appending` is explicit about the folder; URL(fileURLWithPath:relativeTo:) resolves next to a folder URL
+            // that has no trailing slash.
             guard let path = file.stringValue,
-                  let data = try? Data(contentsOf: URL(fileURLWithPath: path, relativeTo: folder)),
+                  let data = try? Data(contentsOf: path.hasPrefix("/") ? URL(fileURLWithPath: path) : folder.appending(path: path)),
                   let json = try? JSONParser.parse(data) else { continue }
             for entry in json["componentDefinitions"]?["localComponentDefinitions"]?.arrayValue ?? [] {
                 if let key = entry["key"]?.stringValue { keys.insert(key) }
