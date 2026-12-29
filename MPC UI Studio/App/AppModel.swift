@@ -661,9 +661,10 @@ final class AppModel {
         defer { skin.collapseUndo(since: mark) }
         if factor < 0.999 {
             if members.count == 1, top.isContainer, !top.isImported,
-               let uses = resizeSharedComponent(top, to: CGSize(width: min(union.width, slot.width), height: min(union.height, slot.height))) {
+               let result = resizeSharedComponent(top, to: CGSize(width: min(union.width, slot.width), height: min(union.height, slot.height))) {
                 // A shared component: its definition is resized, and every use of it with it.
-                scaledNote = uses > 1 ? ", with all \(uses) uses of “\(top.type)”" : ", resized"
+                scaledNote = (result.uses > 1 ? ", with all \(result.uses) uses of “\(top.type)”" : ", resized")
+                    + Self.problemNote(result.problems)
             } else if members.count > 1, members.allSatisfy(canScale) {
                 scaleGroup(members, by: factor)
                 scaledNote = ", scaled to \(Int((factor * 100).rounded())) %"

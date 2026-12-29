@@ -295,6 +295,14 @@ struct IssuesPanel: View {
                 .disabled(!skin.isEditable)
                 .help("Fixes every page at once: text size and contrast, touch targets of at least 48 px, widgets outside the tab, radio captions over three characters, switch segments spread evenly in their slot, and pictures resized to their widget. One undo step")
             unconfirmedBox
+            if issues.contains(where: \.isCardLayout) {
+                Button(action: layOutCards) {
+                    Label("Lay out cards by the SDK rules", systemImage: "rectangle.inset.filled").frame(maxWidth: .infinity)
+                }
+                    .buttonStyle(.bordered)
+                    .disabled(!skin.isEditable)
+                    .help("Lays out again the cards whose parts reach outside them or overlap: every part at least 4 px inside its card, knobs and faders placed like the SDK's own cards. Every use of a card design changes with it. One undo step")
+            }
             ForEach(issues) { issue in
                 Button {
                     if let id = issue.nodeID { skin.selection = [id] }
@@ -316,6 +324,8 @@ struct IssuesPanel: View {
         }
         .task(id: LintInputs(revision: skin.revision, page: skin.currentTabIndex, stage: model.stage)) { lint() }
     }
+
+    private func layOutCards() { model.layOutCardsOnPage() }
 
     private func lint() {
         issues = skin.currentTab.map {

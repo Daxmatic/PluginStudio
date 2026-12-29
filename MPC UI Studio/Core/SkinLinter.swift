@@ -22,6 +22,8 @@ struct LintIssue: Identifiable {
     let fix: String?
     /// Node to select when the issue is clicked.
     let nodeID: String?
+    /// A card whose parts break the card rules; the Checks panel offers to lay such cards out again.
+    var isCardLayout = false
 }
 
 enum SkinLinter {
@@ -138,6 +140,7 @@ enum SkinLinter {
 
         if !desktop { issues += slotIssues(tab) }
         issues += radioIssues(leaves)
+        if !desktop { issues += cardIssues(tab) }
         issues += missingImages(leaves, folder: folder)
         issues += filmStripIssues(leaves, folder: folder)
         if !desktop { issues += pictureSizeIssues(leaves, folder: folder) }
@@ -148,6 +151,78 @@ enum SkinLinter {
 
     /// Everything on the grid should lie inside the slots it covers (one slot, or a block of them), and that
     /// block inside one Q-Link focus group, so the MPC's focus frame surrounds the whole control.
+    // MARK: Cards
+
+    /// The parts of each top-level card (shared component) on the page, with the card.
+    private static func cards(in tab: SkinTab) -> [(card: SceneNode, parts: [SceneNode])] {
+        var result: [(card: SceneNode, parts: [SceneNode])] = []
+        var current: Int?    // the card the following deeper nodes belong to
+        for node in tab.nodes {
+            if node.depth == 0 {
+                current = nil
+                if node.isContainer, !node.isImported {
+                    result.append((node, []))
+                    current = result.count - 1
+                }
+            } else if let current, !node.isContainer {
+                result[current].parts.append(node)
+            }
+        }
+        return result
+    }
+
+    /// The SDK's preview checks (preview_ui.py), applied inside each card: a part reaching outside its card, and two
+    /// controls for different parameters on top of each other (more than 12 px each way; two views of one
+    /// parameter, a knob and its value, may overlap on purpose).
+    private static func cardProblems(_ card: SceneNode, _ parts: [SceneNode]) -> [(node: SceneNode, message: String)] {
+        let visible = parts.filter { $0.whenVisible != "WhenFocussed" && $0.type != "Focus" && $0.rect.width >= 1 && $0.rect.height >= 1 }
+        var found: [(node: SceneNode, message: String)] = []
+        for part in visible {
+            let out = CardLayout.overhang(of: part.rect, outside: card.rect)
+            if out > 1 {
+                found.append((part, "“\(part.name)” reaches \(Int(out.rounded())) px outside its card “\(card.name)”."))
+            }
+        }
+        let controls = visible.filter { $0.handle != nil && ["Knob", "Slider", "Button"].contains($0.type) }
+        for (n, a) in controls.enumerated() {
+            for b in controls[(n + 1)...] where a.handle != b.handle {
+                let overlap = a.rect.intersection(b.rect)
+                if !overlap.isNull, overlap.width > 12, overlap.height > 12 {
+                    found.append((a, "“\(a.name)” and “\(b.name)” in “\(card.name)” are for different parameters and overlap (\(Int(overlap.width)) × \(Int(overlap.height)) px)."))
+                }
+            }
+        }
+        return found
+    }
+
+    private static func cardIssues(_ tab: SkinTab) -> [LintIssue] {
+        var issues: [LintIssue] = []
+        var seen = Set<String>()
+        for (card, parts) in cards(in: tab) {
+            // One design is checked once: every use of it has the same parts.
+            guard !seen.contains(card.type) else { continue }
+            let problems = cardProblems(card, parts)
+            guard !problems.isEmpty else { continue }
+            seen.insert(card.type)
+            for problem in problems {
+                issues.append(LintIssue(severity: .warning, message: problem.message,
+                                        fix: "Lay out cards by the SDK rules (in Checks) keeps every part 4 px inside its card.",
+                                        nodeID: problem.node.id, isCardLayout: true))
+            }
+        }
+        return issues
+    }
+
+    /// One use of each card design on the page whose parts break the card rules.
+    static func cardsBreakingLayout(in tab: SkinTab) -> [SceneNode] {
+        var seen = Set<String>()
+        return cards(in: tab).compactMap { card, parts in
+            guard !seen.contains(card.type), !cardProblems(card, parts).isEmpty else { return nil }
+            seen.insert(card.type)
+            return card
+        }
+    }
+
     private static func slotIssues(_ tab: SkinTab) -> [LintIssue] {
         guard SlotGrid.usesGrid(groups: tab.qlinkBounds) else { return [] }
         var issues: [LintIssue] = []

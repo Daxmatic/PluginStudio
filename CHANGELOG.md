@@ -27,6 +27,8 @@
 - **Rubber-band selection.** Drag over empty canvas to select everything inside.
 - **Align and distribute work on whole components.** Parts move as one piece; distribute gives equal gaps.
 - **Match size** makes the selected shared components the size most of them have. Plain widgets and multi-part components are skipped and counted in the status line.
+- **Cards are laid out by the SDK's rules when they change size** (Match size, fitting to a slot or area), not just scaled: nothing within 4 px of the card's edge, knob cards and fader cards placed like the SDK's own (the knob at its own size, 12 px to its text; the fader 15 px from either side), and anything that can't fit is named in the status line instead of squeezed.
+- **New checks:** a part reaching outside its card, and controls for different parameters on top of each other (the SDK preview's own checks). **Lay out cards by the SDK rules** in Checks fixes them in one step.
 
 ### Menus
 - **Settings… (⌘,)** in the app menu opens the Setup screen.

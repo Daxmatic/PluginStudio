@@ -59,7 +59,7 @@ Get the latest `Plugin-Studio-<version>.dmg` from **[Releases](https://github.co
 - **New in 1.2: My Components by kind.** Grouped, searchable, with a compact list view, and five more on/off buttons in the Library.
 - **New in 1.2: Presets tab.** Write the plugin's factory presets, check them against the MPC's rules and the plugin, and import presets saved on the MPC. Not yet tried on a real MPC.
 - **New in 1.2: Q-Link focus areas on the canvas.** Drag, resize and nudge up to four areas, components fit them on their own, Rebuild rectangles makes equal frames (on every page at once if you like), and several areas move and resize together.
-- **New in 1.2: selecting and arranging.** Drag a rubber band over empty canvas to select, align and distribute whole components, and Match size gives shared components the size most of them have.
+- **New in 1.2: selecting and arranging.** Drag a rubber band over empty canvas to select, align and distribute whole components, and Match size gives shared components the size most of them have. Cards are laid out again by the SDK's rules when they change size, and Checks flags parts outside their card.
 - **Safe file handling.** Skin files are read and written with key order and duplicate keys preserved, so the MPC reads them exactly as before.
 
 ## More styles

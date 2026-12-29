@@ -29,19 +29,22 @@ extension AppModel {
         guard units.count > 1, let target = Self.commonSize(of: units.map { $0.rect.size }) else { return (0, 0) }
         let mark = skin.undoMark
         var matched = 0, skipped = 0
+        var problems: [String] = []
         for unit in units {
             guard let top = unit.members.first.flatMap({ skin.node(id: $0.id) }) else { continue }
             if abs(top.rect.width - target.width) < 1, abs(top.rect.height - target.height) < 1, unit.members.count == 1 { continue }
-            if unit.members.count == 1, top.isContainer, !top.isImported, resizeSharedComponent(top, to: target) != nil {
+            if unit.members.count == 1, top.isContainer, !top.isImported, let result = resizeSharedComponent(top, to: target) {
                 matched += 1
+                problems += result.problems
             } else {
                 skipped += 1
             }
         }
         skin.collapseUndo(since: mark)
         let size = "\(Int(target.width)) × \(Int(target.height))"
-        statusMessage = skipped == 0 ? "Matched \(matched) component\(matched == 1 ? "" : "s") to \(size)"
-            : "Matched \(matched) to \(size); \(skipped) can't be resized this way (plain widgets or multi-part components)"
+        statusMessage = (skipped == 0 ? "Matched \(matched) component\(matched == 1 ? "" : "s") to \(size)"
+            : "Matched \(matched) to \(size); \(skipped) can't be resized this way (plain widgets or multi-part components)")
+            + Self.problemNote(problems)
         return (matched, skipped)
     }
 }
