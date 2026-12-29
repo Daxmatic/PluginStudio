@@ -392,10 +392,7 @@ final class AppModel {
         let folder = skin.folder
 
         Task {
-            let component = await Task.detached(priority: .userInitiated) { () -> GeneratedComponent? in
-                guard let made = item.make(theme, finalOptions) else { return nil }
-                return target.map { ComponentScaling.fitted(made, into: $0, within: container) } ?? made
-            }.value
+            let component = await item.render(theme, finalOptions, fittedInto: target, within: container)
             guard let component else { lastError = "Could not render “\(item.title)”."; return }
             do {
                 try AssetWriter.write(component.assets, into: folder)
@@ -458,10 +455,7 @@ final class AppModel {
         let finalOptions = options
 
         Task {
-            let made = await Task.detached(priority: .userInitiated) { () -> GeneratedComponent? in
-                guard let component = item.make(theme, finalOptions) else { return nil }
-                return ComponentScaling.fitted(component, into: local)
-            }.value
+            let made = await item.render(theme, finalOptions, fittedInto: local)
             guard let component = made else { lastError = "Could not render “\(item.title)”."; return }
             replaceInDefinition(node, with: component, label: item.title)
         }

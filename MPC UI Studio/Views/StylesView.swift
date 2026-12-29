@@ -104,45 +104,6 @@ struct StylesView: View {
     }
 }
 
-private struct StyleCard: View {
-    let style: LibraryStyle
-    let pageName: String
-    let enabled: Bool
-    let onPage: () -> Void
-    let onAll: () -> Void
-    @State private var preview: NSImage?
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.15))
-                if let preview {
-                    Image(nsImage: preview).resizable().scaledToFill()
-                        .frame(height: 84).clipShape(RoundedRectangle(cornerRadius: 10))
-                }
-            }
-            .frame(height: 84)
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary))
-            .allowsHitTesting(false)
-            Text(style.title).font(.callout.weight(.medium)).lineLimit(1)
-            HStack(spacing: 6) {
-                Button(action: onPage) { Text("This page").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
-                    .help("Restyle “\(pageName)” with \(style.title)")
-                Button(action: onAll) { Text("All pages").frame(maxWidth: .infinity) }
-                    .buttonStyle(.bordered)
-                    .help("Restyle every page with \(style.title)")
-            }
-            .controlSize(.small)
-            .disabled(!enabled)
-        }
-        .task(id: style.id) {
-            let url = style.backgroundImage
-            preview = await Task.detached(priority: .utility) { NSImage(contentsOf: url) }.value
-        }
-    }
-}
-
 #Preview("Styles", traits: .fixedLayout(width: 420, height: 700)) {
     let model = PreviewSupport.demoModel()
     if let skin = model.skin {

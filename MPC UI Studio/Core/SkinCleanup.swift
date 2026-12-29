@@ -101,7 +101,6 @@ nonisolated enum SkinCleanup {
     /// Move everything in the plan to the Trash (tests pass a plain delete), then drop folders in skins/ that were left empty.
     static func perform(_ plan: Plan, project: URL,
                         remove: (URL) throws -> Void = { try FileManager.default.trashItem(at: $0, resultingItemURL: nil) }) -> Report {
-        let fm = FileManager.default
         var report = Report()
         for file in plan.unusedPictures {
             let size = Int64((try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)

@@ -140,10 +140,16 @@ final class BuildRunner {
         return passed
     }
 
+    /// Reading and parsing every source file of the plugin happens off the main actor.
+    @concurrent
+    private static func lintSource(of project: URL) async -> [ParamIssue] {
+        ParamsChecker.lintProject(project)
+    }
+
     /// Native parameter check: lints the C++ source, saves the plugin's exact parameter data
     /// (build/params.full.json via `host_sim describe`) and checks it.
     private func runParameterCheck(project: URL, tc: ToolchainConfig, step i: Int) async -> Bool {
-        var issues = await Task.detached { ParamsChecker.lintProject(project) }.value
+        var issues = await Self.lintSource(of: project)
         steps[i].log.append("Checked parameter declarations in the source.")
 
         if let library = nativeLibrary(in: project) {

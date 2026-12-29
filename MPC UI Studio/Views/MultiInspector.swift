@@ -1,0 +1,114 @@
+//
+//  MultiInspector.swift
+//  MPC UI Studio
+//
+//  The Inspector for several widgets: swap, align, distribute and scale them together.
+//
+
+import SwiftUI
+
+struct MultiInspector: View {
+    @Environment(AppModel.self) private var model
+    let skin: SkinDocument
+    let nodes: [SceneNode]
+    @State private var showScale = false
+    @State private var showSwapAll = false
+    @State private var percent = 100.0
+
+    var body: some View {
+        let union = nodes.map(\.rect).reduce(nodes[0].rect) { $0.union($1) }
+        let components = skin.componentTops(of: nodes)
+        SectionBox("\(nodes.count) controls selected") {
+            if components.count > 1 {
+                Button { showSwapAll = true } label: { Label("Swap \(components.count) components…", systemImage: "arrow.triangle.2.circlepath") }
+                    .buttonStyle(.bordered)
+                    .help("Replace all the selected components with one from the Library or My Components. Each keeps its parameters and position")
+                    .popover(isPresented: $showSwapAll, arrowEdge: .leading) {
+                        SwapPopover(skin: skin, node: components[0], batch: components, dismiss: { showSwapAll = false })
+                    }
+            }
+            Text("Align").font(.caption).foregroundStyle(.secondary)
+            HStack {
+                alignButton("align.horizontal.left", "Left") { r in CGRect(x: union.minX, y: r.minY, width: r.width, height: r.height) }
+                alignButton("align.horizontal.center", "Centre") { r in CGRect(x: union.midX - r.width / 2, y: r.minY, width: r.width, height: r.height) }
+                alignButton("align.horizontal.right", "Right") { r in CGRect(x: union.maxX - r.width, y: r.minY, width: r.width, height: r.height) }
+                Divider().frame(height: 18)
+                alignButton("align.vertical.top", "Top") { r in CGRect(x: r.minX, y: union.minY, width: r.width, height: r.height) }
+                alignButton("align.vertical.center", "Middle") { r in CGRect(x: r.minX, y: union.midY - r.height / 2, width: r.width, height: r.height) }
+                alignButton("align.vertical.bottom", "Bottom") { r in CGRect(x: r.minX, y: union.maxY - r.height, width: r.width, height: r.height) }
+            }
+            Text("Distribute").font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Button { distribute(horizontal: true) } label: { Label("Horizontally", systemImage: "distribute.horizontal.center") }
+                    .help("Space the selected widgets evenly from left to right")
+                Button { distribute(horizontal: false) } label: { Label("Vertically", systemImage: "distribute.vertical.center") }
+                    .help("Space the selected widgets evenly from top to bottom")
+            }
+            .disabled(nodes.count < 3)
+            Text("Scale").font(.caption).foregroundStyle(.secondary)
+            Button { percent = 100; showScale = true } label: { Label("Scale group with artwork…", systemImage: "arrow.up.left.and.arrow.down.right") }
+                .buttonStyle(.bordered)
+                .help("Resizes the whole selection about its centre and redraws the pictures. Stays inside the Q-Link row when the group is in one.")
+                .popover(isPresented: $showScale, arrowEdge: .leading) { groupScalePopover }
+        }
+        .disabled(!skin.isEditable)
+    }
+
+    private var groupScalePopover: some View {
+        let union = nodes.map(\.rect).reduce(nodes[0].rect) { $0.union($1) }
+        let skipped = nodes.filter { !model.canScale($0) }.count
+        return VStack(alignment: .leading, spacing: 12) {
+            Text("Scale \(nodes.count) widgets").font(.headline)
+            HStack {
+                Slider(value: $percent, in: 25...200, step: 1)
+                Text("\(Int(percent)) %").monospacedDigit().frame(width: 52, alignment: .trailing)
+            }
+            Text("\(Int(union.width)) × \(Int(union.height))  →  \(Int((union.width * percent / 100).rounded())) × \(Int((union.height * percent / 100).rounded()))")
+                .font(.callout.monospacedDigit())
+            if skipped > 0 {
+                Label("\(skipped) shared or proportional widget\(skipped == 1 ? "" : "s") keep their size and only move.", systemImage: "info.circle")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Label text keeps its font size. Scale labels up only if you also check the size in Text.")
+                .font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel", role: .cancel) { showScale = false }
+                    .help("Close without scaling")
+                Button("Apply") {
+                    model.scaleGroup(nodes, by: percent / 100)
+                    showScale = false
+                }
+                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .disabled(abs(percent - 100) < 1)
+                    .help("Scale the selected widgets by this percentage")
+            }
+        }
+        .padding(14).frame(width: 340)
+    }
+
+    private func alignButton(_ symbol: String, _ help: String, _ target: @escaping (CGRect) -> CGRect) -> some View {
+        Button {
+            skin.beginGesture()
+            for node in nodes { skin.setRect(id: node.id, to: target(node.rect)) }
+            skin.endGesture()
+        } label: { Image(systemName: symbol) }
+            .help(help)
+            .buttonStyle(.bordered)
+    }
+
+    private func distribute(horizontal: Bool) {
+        let sorted = nodes.sorted { horizontal ? $0.rect.midX < $1.rect.midX : $0.rect.midY < $1.rect.midY }
+        guard let first = sorted.first, let last = sorted.last, sorted.count > 2 else { return }
+        let start = horizontal ? first.rect.midX : first.rect.midY
+        let end = horizontal ? last.rect.midX : last.rect.midY
+        let step = (end - start) / CGFloat(sorted.count - 1)
+        skin.beginGesture()
+        for (i, node) in sorted.enumerated() {
+            var r = node.rect
+            if horizontal { r.origin.x = start + step * CGFloat(i) - r.width / 2 } else { r.origin.y = start + step * CGFloat(i) - r.height / 2 }
+            skin.setRect(id: node.id, to: r)
+        }
+        skin.endGesture()
+    }
+}

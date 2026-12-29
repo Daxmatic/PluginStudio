@@ -67,7 +67,7 @@ nonisolated enum StyleInstaller {
         defer { if let unpacked { try? fm.removeItem(at: unpacked) } }
         if source.pathExtension.lowercased() == "zip" {
             let temp = fm.temporaryDirectory.appending(path: "plugin-studio-styles-\(UUID().uuidString)", directoryHint: .isDirectory)
-            try unzip(source, into: temp)
+            try await unzip(source, into: temp)
             unpacked = temp
             folder = temp
         }
@@ -137,19 +137,11 @@ nonisolated enum StyleInstaller {
         return nil
     }
 
-    private static func unzip(_ zip: URL, into folder: URL) throws {
+    /// Unzip with ditto. ProcessRunner awaits the exit instead of blocking a Swift concurrency thread.
+    private static func unzip(_ zip: URL, into folder: URL) async throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let process = Process()
-        process.executableURL = URL(filePath: "/usr/bin/ditto")
-        process.arguments = ["-x", "-k", zip.path, folder.path]
-        let errors = Pipe()
-        process.standardError = errors
-        do { try process.run() } catch { throw InstallError.unzip(error.localizedDescription) }
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            let message = String(decoding: errors.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            throw InstallError.unzip(message.trimmingCharacters(in: .whitespacesAndNewlines))
-        }
+        let result = await ProcessRunner.run(executable: "/usr/bin/ditto", arguments: ["-x", "-k", zip.path, folder.path])
+        guard result.ok else { throw InstallError.unzip(result.combined) }
     }
 
     // MARK: Download

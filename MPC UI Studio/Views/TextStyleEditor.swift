@@ -38,7 +38,7 @@ struct ThemeColourPicker: View {
             FlowLayout(spacing: 8) {
                 ForEach(theme.textPalette) { entry in swatch(entry, current: current) }
                 ColorPicker("Custom", selection: Binding(
-                    get: { color(current) },
+                    get: { current.color },
                     set: { onChange(ARGB.hex($0)) }), supportsOpacity: true)
                     .labelsHidden()
                     .help("Custom colour")
@@ -66,7 +66,7 @@ struct ThemeColourPicker: View {
         return Button { onChange(entry.colour.argbString) } label: {
             VStack(spacing: 2) {
                 Circle()
-                    .fill(color(entry.colour))
+                    .fill(entry.colour.color)
                     .frame(width: 28, height: 28)
                     .overlay(Circle().strokeBorder(.black.opacity(0.25)))
                     .overlay(Circle().strokeBorder(Color.accentColor, lineWidth: selected ? 3 : 0).padding(-3))
@@ -88,7 +88,6 @@ struct ThemeColourPicker: View {
         .help("\(entry.name)\(ratio.map { String(format: " — %.1f:1", $0) } ?? "")\(passes ? "" : " (below 4.5:1)")")
     }
 
-    private func color(_ c: RGBA) -> Color { Color(.sRGB, red: c.r, green: c.g, blue: c.b, opacity: c.a) }
 }
 
 struct ContrastBadge: View {
@@ -269,7 +268,7 @@ struct TextStyleEditor: View {
         return Text(cased)
             .font(.system(size: shown * 0.78, weight: weightValue, design: family == "Roboto" ? .default : .rounded))
             .italic(isItalic)
-            .foregroundStyle(Color(.sRGB, red: colour.r, green: colour.g, blue: colour.b, opacity: colour.a))
+            .foregroundStyle(colour.color)
             .lineLimit(1)
             .minimumScaleFactor(0.4)
             .frame(maxWidth: .infinity, minHeight: 64)
