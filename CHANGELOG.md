@@ -1,0 +1,35 @@
+# Changelog
+
+## 1.2
+
+### Theme and colour
+- **Theme editor.** Edit a theme's colours and outline width. An edited theme gets its own identity, so new artwork never overwrites files already placed in a skin.
+- **One colour panel** that slides in beside the Inspector for every colour field, with a square, hue bar, opacity slider and hex entry.
+- **SDK kits** are in the theme list alongside the built-in themes.
+
+### Library and components
+- **My Components** are grouped by kind (bipolar knobs, vertical and horizontal sliders, buttons with text, radio buttons…), with a compact list view, search, per-style folding, and a way to look inside shared components.
+- **Redraw.** Redraw selected widgets in the chosen theme. The Library remembers which item drew which pictures, per skin.
+- **Five more on/off buttons:** square LED, round LED, push key, slide switch, flat text.
+- **ADSR Envelope with Readouts:** the envelope with each stage's name and value underneath.
+
+### Presets
+- New **Presets** tab: write the plugin's factory presets (`presets.json`), check them against the MPC's rules and the plugin, and import presets saved on the MPC.
+
+### Q-Links
+- **Focus areas are edited on the canvas** like the old Plugin Studio: yellow areas to drag, resize and nudge, at most four, kept on the page. Position and length can also be typed, with steppers.
+- **Components fit the areas by themselves** (one undo step), optionally switched off.
+- **Rebuild rectangles** makes equal, full-length frames for every used row or column; **Rebuild on all pages** does it for every page at once.
+- **Select several areas** (Shift or ⌘-click), move them together, resize them together through the handles of their outline, or give them the same size.
+- Banks options are ordered top-down rows, rows, columns, bottom-up columns; the Groups picker follows the row or column direction.
+
+### Selecting and arranging
+- **Rubber-band selection.** Drag over empty canvas to select everything inside.
+- **Align and distribute work on whole components.** Parts move as one piece; distribute gives equal gaps.
+- **Match size** makes the selected shared components the size most of them have. Plain widgets and multi-part components are skipped and counted in the status line.
+
+### Menus
+- **Settings… (⌘,)** in the app menu opens the Setup screen.
+
+### Not yet tried on hardware
+The Presets tab, the envelope and readouts, and the new buttons have not been tried on a real MPC.

@@ -55,6 +55,11 @@ Get the latest `Plugin-Studio-<version>.dmg` from **[Releases](https://github.co
 - **New in 1.1: displays and envelopes.** An ADSR envelope (draggable curve, one parameter per stage), an LCD readout, a paged grid of tiles with back and next buttons, and switchable page backgrounds. These are new and have not been tried on a real MPC yet; the SDK says to test the envelope on hardware.
 - **New in 1.1: hide a layer.** The eye in the Layers panel hides a widget or component on the canvas while you work. The skin file is not changed.
 - **New in 1.1: film-strip check.** Checks warn when a knob's frame count does not divide its strip picture.
+- **New in 1.2: theme editor and colour panel.** Edit a theme's colours and outline width, with one colour panel for every colour field. Redraw selected widgets in another theme.
+- **New in 1.2: My Components by kind.** Grouped, searchable, with a compact list view, and five more on/off buttons in the Library.
+- **New in 1.2: Presets tab.** Write the plugin's factory presets, check them against the MPC's rules and the plugin, and import presets saved on the MPC. Not yet tried on a real MPC.
+- **New in 1.2: Q-Link focus areas on the canvas.** Drag, resize and nudge up to four areas, components fit them on their own, Rebuild rectangles makes equal frames (on every page at once if you like), and several areas move and resize together.
+- **New in 1.2: selecting and arranging.** Drag a rubber band over empty canvas to select, align and distribute whole components, and Match size gives shared components the size most of them have.
 - **Safe file handling.** Skin files are read and written with key order and duplicate keys preserved, so the MPC reads them exactly as before.
 
 ## More styles

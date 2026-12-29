@@ -43,6 +43,12 @@ struct AppCommands: Commands {
     }
 
     var body: some Commands {
+        // App menu: Settings… is the Setup screen (SDK paths, agent, checks)
+        CommandGroup(replacing: .appSettings) {
+            Button("Settings…") { model.section = .setup }
+                .keyboardShortcut(",")
+        }
+
         // File
         CommandGroup(replacing: .newItem) {
             Button("New Plugin…") { model.section = .agent; model.requestNewPlugin() }
