@@ -10,6 +10,7 @@ import SwiftUI
 
 struct InlineColourPicker: View {
     @Binding var colour: RGBA
+    var supportsOpacity = true
     @State private var hue = 0.0
     @State private var saturation = 0.0
     @State private var brightness = 0.0
@@ -21,11 +22,13 @@ struct InlineColourPicker: View {
             SquareField(hue: hue, saturation: $saturation, brightness: $brightness)
                 .frame(height: 120)
             HueBar(hue: $hue).frame(height: 16)
-            HStack {
-                Text("Opacity").font(.caption)
-                Slider(value: $alpha, in: 0...1)
-                Text(alpha, format: .percent.precision(.fractionLength(0))).font(.caption).monospacedDigit()
-                    .frame(width: 40, alignment: .trailing)
+            if supportsOpacity {
+                HStack {
+                    Text("Opacity").font(.caption)
+                    Slider(value: $alpha, in: 0...1)
+                    Text(alpha, format: .percent.precision(.fractionLength(0))).font(.caption).monospacedDigit()
+                        .frame(width: 40, alignment: .trailing)
+                }
             }
             HStack {
                 Text("Hex").font(.caption)

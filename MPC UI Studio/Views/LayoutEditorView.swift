@@ -33,11 +33,19 @@ struct LayoutEditorView: View {
                 .padding(.horizontal, 12).padding(.vertical, 6)
                 .background(.bar)
             }
+            // The shared colour panel slides in beside the inspector, as in the skin editor.
+            .overlay(alignment: .trailing) {
+                if let edit = model.colourEdit {
+                    ColourSidePanel(edit: edit).transition(.move(edge: .trailing))
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: model.colourEdit?.id)
             Divider()
             LayoutInspector(layout: layout)
                 .frame(width: 340)
                 .background(.background.secondary.opacity(0.5))
         }
+        .onDisappear { model.colourEdit = nil }
         .toolbar {
             ToolbarItemGroup {
                 Button { try? layout.save(); model.statusMessage = "Saved ui.json" } label: { Label("Save ui.json", systemImage: "square.and.arrow.down") }
@@ -126,7 +134,8 @@ struct LayoutEditorView: View {
     }
 
     private func colour(_ title: String, _ hex: String, key: String) -> some View {
-        ColorPicker(title, selection: Binding(get: { ARGB.color(hex) }, set: { layout.setStyle(key, hex: ARGB.hex($0)) }), supportsOpacity: false)
+        ColourField(id: "layout.\(key)", title: title, supportsOpacity: false,
+                    read: { rgba(hex) }, write: { layout.setStyle(key, hex: $0.argbString) })
     }
 
     private func rgba(_ hex: String) -> RGBA {

@@ -62,6 +62,8 @@ final class AppModel {
     var theme: Theme = .glowOnNight
     /// The theme picked in the Library, before any colour edits; edits are measured against it.
     var themeBase: Theme = .glowOnNight
+    /// The colour field open in the side panel, if any.
+    var colourEdit: ColourEdit?
 
     /// Minimum text size and contrast for the MPC's touch screen, remembered between launches.
     var stage: StageReadability = .load() {

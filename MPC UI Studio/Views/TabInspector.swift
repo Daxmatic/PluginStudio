@@ -23,10 +23,9 @@ struct TabInspector: View {
                 LabeledContent("Controls") { Text("\(tab.nodes.filter { !$0.isContainer }.count)") }
             }
             SectionBox("Background") {
-                ColorPicker("Colour", selection: Binding(
-                    get: { ARGB.color(tab.backgroundColour) },
-                    set: { skin.setTabBackground(colour: ARGB.hex($0), image: tab.backgroundImage ?? "", tab: tab) }),
-                    supportsOpacity: true)
+                ColourField(id: "tab.\(tab.id).background", title: "Colour",
+                            read: { RGBA.fromARGB(tab.backgroundColour) ?? RGBA(0x000000, alpha: 0) },
+                            write: { skin.setTabBackground(colour: $0.argbString, image: tab.backgroundImage ?? "", tab: tab) })
                 ImagePickerRow(skin: skin, title: "Image", current: tab.backgroundImage ?? "") { name in
                     skin.setTabBackground(colour: tab.backgroundColour ?? "ff000000", image: name, tab: tab)
                 }

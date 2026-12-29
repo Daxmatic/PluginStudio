@@ -66,8 +66,9 @@ struct PropertySection: View {
                 ForEach(options, id: \.self) { Text($0).tag($0) }
             }
         } else if key.lowercased().hasSuffix("colour") {
-            ColorPicker(label(key), selection: Binding(get: { ARGB.color(s) }, set: { skin.setData(key, .string(ARGB.hex($0)), on: node) }),
-                        supportsOpacity: true)
+            ColourField(id: "\(node.id).\(key)", title: label(key),
+                        read: { RGBA.fromARGB(node.data[key]?.stringValue) ?? RGBA(0x000000) },
+                        write: { skin.setData(key, .string($0.argbString), on: node) })
         } else if Self.imageKeys.contains(key) {
             ImagePickerRow(skin: skin, title: label(key), current: s) { skin.setData(key, .string($0), on: node) }
         } else {

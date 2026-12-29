@@ -37,11 +37,8 @@ struct ThemeColourPicker: View {
 
             FlowLayout(spacing: 8) {
                 ForEach(theme.textPalette) { entry in swatch(entry, current: current) }
-                ColorPicker("Custom", selection: Binding(
-                    get: { current.color },
-                    set: { onChange(ARGB.hex($0)) }), supportsOpacity: true)
-                    .labelsHidden()
-                    .help("Custom colour")
+                ColourField(id: "text.\(title)", title: "Custom \(title.lowercased())", compact: true,
+                            read: { RGBA.fromARGB(hex) ?? RGBA(0xFFFFFF) }, write: { onChange($0.argbString) })
             }
 
             if let background, grade == .fail, let best = theme.bestReadable(near: current, on: background) {

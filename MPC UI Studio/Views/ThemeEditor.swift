@@ -2,8 +2,8 @@
 //  ThemeEditor.swift
 //  MPC UI Studio
 //
-//  Edit the colours and outline width of the chosen theme. Click a colour to edit it in the picker below
-//  the list (no floating window). Each change gives the theme its own id, so the pictures drawn from now on
+//  Edit the colours and outline width of the chosen theme. Click a colour to edit it in the shared colour
+//  panel beside the Inspector. Each change gives the theme its own id, so the pictures drawn from now on
 //  never replace files that widgets already placed are using.
 //
 
@@ -12,7 +12,6 @@ import SwiftUI
 struct ThemeEditor: View {
     @Environment(AppModel.self) private var model
     @State private var expanded = false
-    @State private var role: Role = .accent
 
     /// The parts of a theme that can be edited.
     private enum Role: String, CaseIterable, Identifiable {
@@ -25,32 +24,8 @@ struct ThemeEditor: View {
         DisclosureGroup("Edit colours", isExpanded: $expanded) {
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Role.allCases) { item in
-                    Button { role = item } label: {
-                        HStack(spacing: 8) {
-                            Circle().fill(colour(of: item).color).frame(width: 16, height: 16)
-                                .overlay { Circle().strokeBorder(.black.opacity(0.25)) }
-                            Text(item.rawValue)
-                            Spacer()
-                            Text(colour(of: item).hex).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary)
-                        }
-                        .padding(.vertical, 2).padding(.horizontal, 6)
-                        .background(role == item ? Color.accentColor.opacity(0.18) : .clear, in: RoundedRectangle(cornerRadius: 5))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
-                InlineColourPicker(colour: Binding(get: { colour(of: role) }, set: { set($0, for: role) }))
-                if role == .accent {
-                    FlowLayout(spacing: 8) {
-                        ForEach(Theme.accentChoices, id: \.name) { choice in
-                            Button { set(choice.colour, for: .accent) } label: {
-                                Circle().fill(choice.colour.color).frame(width: 20, height: 20)
-                                    .overlay { Circle().strokeBorder(.black.opacity(0.25)) }
-                            }
-                            .buttonStyle(.plain)
-                            .help(choice.name)
-                        }
-                    }
+                    ColourField(id: "theme.\(item.rawValue)", title: item.rawValue,
+                                read: { colour(of: item) }, write: { set($0, for: item) })
                 }
                 HStack {
                     Text("Outline width").font(.caption)

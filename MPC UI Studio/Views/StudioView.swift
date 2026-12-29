@@ -188,6 +188,13 @@ struct StudioView: View {
                 statusBar(skin)
             }
             .frame(minWidth: 420, maxWidth: .infinity)
+            // The shared colour panel slides in beside the Inspector.
+            .overlay(alignment: .trailing) {
+                if let edit = model.colourEdit {
+                    ColourSidePanel(edit: edit).transition(.move(edge: .trailing))
+                }
+            }
+            .animation(.easeInOut(duration: 0.2), value: model.colourEdit?.id)
         }
         // Right: inspector / library / checks, as a system inspector so it sizes and resizes with the window.
         .inspector(isPresented: $showInspector) {
@@ -220,6 +227,7 @@ struct StudioView: View {
         .onChange(of: skin.selection) { _, new in
             // Selecting something on the canvas should show its properties.
             if !new.isEmpty, rightTab == .checks { rightTab = .inspector }
+            model.colourEdit = nil
         }
     }
 
