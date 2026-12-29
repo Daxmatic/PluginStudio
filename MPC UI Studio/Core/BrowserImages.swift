@@ -10,7 +10,7 @@
 
 import Foundation
 
-nonisolated enum BrowserImages {
+enum BrowserImages {
 
     private static let marker = ".made-by-plugin-studio"
 
