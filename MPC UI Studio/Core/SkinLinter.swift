@@ -139,6 +139,7 @@ enum SkinLinter {
         if !desktop { issues += slotIssues(tab) }
         issues += radioIssues(leaves)
         issues += missingImages(leaves, folder: folder)
+        issues += filmStripIssues(leaves, folder: folder)
         if !desktop { issues += pictureSizeIssues(leaves, folder: folder) }
         return issues.sorted { $0.severity > $1.severity }
     }
@@ -228,6 +229,26 @@ enum SkinLinter {
                                             fix: "Pick an existing image or restore the file.", nodeID: node.id))
                 }
             }
+        }
+        return issues
+    }
+
+    /// A film strip whose height is not a whole number of frames shows a sliver of the next frame (or cuts the last one),
+    /// so the knob flickers at one end. Typical cause: the frame count in the file says 127 but the strip holds 128.
+    private static func filmStripIssues(_ nodes: [SceneNode], folder: URL) -> [LintIssue] {
+        var issues: [LintIssue] = []
+        var reported = Set<String>()
+        for node in nodes {
+            guard let path = node.data["filmStrip"]?.stringValue, !path.isEmpty,
+                  let frames = node.data["numFrames"]?.intValue, frames > 1,
+                  let size = TouchFit.pixelSize(at: folder.appending(path: path)),
+                  Int(size.height) % frames != 0 else { continue }
+            let id = "\(node.sharedDefinition ?? node.id)|\(path)"
+            guard reported.insert(id).inserted else { continue }
+            issues.append(LintIssue(
+                severity: .warning,
+                message: "“\(node.name)” says \(frames) frames, but its strip \(path) is \(Int(size.height)) px tall, which does not divide by \(frames). The knob can show part of a neighbouring frame.",
+                fix: "Set the frame count to the number of frames in the picture, or redraw the strip.", nodeID: node.id))
         }
         return issues
     }

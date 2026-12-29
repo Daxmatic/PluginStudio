@@ -144,10 +144,11 @@ nonisolated enum ComponentScaling {
     }
 
     /// Resamples PNG data by `factor`. A film strip (frames stacked vertically) is scaled frame by
-    /// frame so every frame keeps whole-pixel edges and the strip height stays a multiple of the count.
+    /// frame so every frame keeps whole-pixel edges and the strip height stays a multiple of the count. A strip whose
+    /// height does not divide by the count (the linter warns about it) is cut into equal frames and the few spare rows
+    /// at the bottom are dropped, instead of leaving the picture unscaled.
     static func resample(_ png: Data, by factor: CGFloat, frames: Int) -> Data? {
-        guard let image = CGImage.decoded(png), frames >= 1,
-              image.height % frames == 0 else { return nil }
+        guard let image = CGImage.decoded(png), frames >= 1, image.height >= frames else { return nil }
         let frameWidth = image.width, frameHeight = image.height / frames
         let newWidth = max(1, Int((CGFloat(frameWidth) * factor).rounded()))
         let newFrameHeight = max(1, Int((CGFloat(frameHeight) * factor).rounded()))
