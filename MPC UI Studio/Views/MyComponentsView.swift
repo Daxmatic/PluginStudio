@@ -23,18 +23,10 @@ struct MyComponentsView: View {
     private var store: ComponentStore { model.components }
     private var selectionCount: Int { skin.selectedNodes.count }
 
-    /// The saved components under their kind, kinds in a fixed order, names in the store's order.
-    private var groups: [(kind: String, items: [SavedComponent])] {
-        let order = ["Knobs", "Sliders & faders", "Buttons", "Overlays", "Displays", "Text", "Pictures", "Groups", "Other"]
-        let byKind = Dictionary(grouping: store.components, by: \.kind)
-        return order.compactMap { kind in byKind[kind].map { (kind, $0) } }
-            + byKind.keys.filter { !order.contains($0) }.sorted().map { ($0, byKind[$0] ?? []) }
-    }
-
     /// The open group: the one you chose, else the first. An empty choice means everything is folded.
     private var openKindResolved: String? {
         if let openKind { return openKind.isEmpty ? nil : openKind }
-        return groups.first?.kind
+        return store.groupedByKind.first?.kind
     }
 
     var body: some View {
@@ -49,22 +41,11 @@ struct MyComponentsView: View {
                         description: Text("Select widgets on the canvas and save them. Open any finished plugin to lift its widgets into your own library."))
                         .frame(maxWidth: .infinity)
                 } else {
-                    ForEach(groups, id: \.kind) { group in
+                    ForEach(store.groupedByKind, id: \.kind) { group in
                         let isOpen = openKindResolved == group.kind
-                        Button {
+                        FoldHeader(title: group.kind, count: group.items.count, isOpen: isOpen) {
                             withAnimation(.easeInOut(duration: 0.15)) { openKind = isOpen ? "" : group.kind }
-                        } label: {
-                            HStack(spacing: 6) {
-                                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                                    .rotationEffect(.degrees(isOpen ? 90 : 0)).frame(width: 12)
-                                Text("\(group.kind) · \(group.items.count)").font(.callout.weight(.semibold))
-                                Spacer(minLength: 0)
-                            }
-                            .foregroundStyle(.secondary)
-                            .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
-                        .help(isOpen ? "Fold \(group.kind)" : "Show \(group.kind); the other groups fold")
                         if isOpen {
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {
                             ForEach(group.items) { component in

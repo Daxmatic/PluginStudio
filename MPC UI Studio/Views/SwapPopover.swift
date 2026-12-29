@@ -22,7 +22,9 @@ struct SwapPopover: View {
     @State private var matchSize = true
     /// Swap every component like this one on every page, not just the selection.
     @State private var allPages = false
-    @State private var category: LibraryCategory
+    /// The one open group, by name: a library category or a kind of saved component. Empty: all folded.
+    @State private var openGroup: String?
+    private let initialCategory: LibraryCategory
 
     init(skin: SkinDocument, node: SceneNode, everywhere: Bool = false, batch: [SceneNode] = [], dismiss: @escaping () -> Void) {
         self.skin = skin
@@ -38,7 +40,7 @@ struct SwapPopover: View {
         case .overlay: .overlays
         default: .panels
         }
-        _category = State(initialValue: initial)
+        initialCategory = initial
     }
 
     private var swappableTop: Bool { node.depth == 0 && !node.isImported }
@@ -77,46 +79,78 @@ struct SwapPopover: View {
             ChipPicker(options: Source.allCases.map { ($0, $0.rawValue) }, selection: $source)
                     .help("Choose widgets from the Studio library or from your saved components")
 
-            if source == .studio {
-                Picker("Category", selection: $category) {
-                    ForEach(LibraryCategory.allCases) { Text($0.rawValue).tag($0) }
-                }
-                .labelsHidden()
-                        .help("Filter the library by kind of widget")
-            }
-
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 10)], spacing: 10) {
+                VStack(alignment: .leading, spacing: 8) {
                     switch source {
                     case .studio:
-                        ForEach(ComponentLibrary.items(in: category)) { item in
-                            LibraryCard(item: item, theme: model.theme) {
-                                if everywhere { model.swapEverywhere(node, with: item) }
-                                else if allPages { model.swapAllPages(like: node, with: item, matchSize: matchSize) }
-                                else if batch.count > 1 { model.swapAll(batch, with: item, matchSize: matchSize) }
-                                else { model.swap(node, with: item, matchSize: matchSize) }
-                                dismiss()
+                        ForEach(LibraryCategory.allCases) { category in
+                            let items = ComponentLibrary.items(in: category)
+                            if !items.isEmpty {
+                                let isOpen = openResolved(first: initialCategory.rawValue) == category.rawValue
+                                FoldHeader(title: category.rawValue, count: items.count, isOpen: isOpen) { toggle(category.rawValue, isOpen) }
+                                if isOpen {
+                                    grid {
+                                        ForEach(items) { item in
+                                            LibraryCard(item: item, theme: model.theme) { swap(with: item) }
+                                        }
+                                    }
+                                }
                             }
                         }
                     case .mine:
-                        ForEach(model.components.components) { component in
-                            SavedComponentCard(component: component, store: model.components, theme: model.theme) {
-                                if everywhere { model.swapEverywhere(node, with: component) }
-                                else if allPages { model.swapAllPages(like: node, with: component, matchSize: matchSize) }
-                                else if batch.count > 1 { model.swapAll(batch, with: component, matchSize: matchSize) }
-                                else { model.swap(node, with: component, matchSize: matchSize) }
-                                dismiss()
+                        let groups = model.components.groupedByKind
+                        ForEach(groups, id: \.kind) { group in
+                            let isOpen = openResolved(first: groups.first?.kind) == group.kind
+                            FoldHeader(title: group.kind, count: group.items.count, isOpen: isOpen) { toggle(group.kind, isOpen) }
+                            if isOpen {
+                                grid {
+                                    ForEach(group.items) { component in
+                                        SavedComponentCard(component: component, store: model.components, theme: model.theme) { swap(with: component) }
+                                    }
+                                }
                             }
                         }
+                        if groups.isEmpty {
+                            Text("Nothing saved yet. Save widgets from the Library tab first.")
+                                .font(.callout).foregroundStyle(.secondary).padding(.top, 20)
+                        }
                     }
-                }
-                if source == .mine, model.components.components.isEmpty {
-                    Text("Nothing saved yet. Save widgets from the Library tab first.")
-                        .font(.callout).foregroundStyle(.secondary).padding(.top, 20)
                 }
             }
             .frame(width: 400, height: 340)
         }
         .padding(14)
+    }
+
+    // MARK: Helpers
+
+    private func grid<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 10)], spacing: 10) { content() }
+    }
+
+    /// The open group: your choice, else `first`. An empty choice means everything is folded.
+    private func openResolved(first: String?) -> String? {
+        if let openGroup { return openGroup.isEmpty ? nil : openGroup }
+        return first
+    }
+
+    private func toggle(_ name: String, _ isOpen: Bool) {
+        withAnimation(.easeInOut(duration: 0.15)) { openGroup = isOpen ? "" : name }
+    }
+
+    private func swap(with item: LibraryItem) {
+        if everywhere { model.swapEverywhere(node, with: item) }
+        else if allPages { model.swapAllPages(like: node, with: item, matchSize: matchSize) }
+        else if batch.count > 1 { model.swapAll(batch, with: item, matchSize: matchSize) }
+        else { model.swap(node, with: item, matchSize: matchSize) }
+        dismiss()
+    }
+
+    private func swap(with component: SavedComponent) {
+        if everywhere { model.swapEverywhere(node, with: component) }
+        else if allPages { model.swapAllPages(like: node, with: component, matchSize: matchSize) }
+        else if batch.count > 1 { model.swapAll(batch, with: component, matchSize: matchSize) }
+        else { model.swap(node, with: component, matchSize: matchSize) }
+        dismiss()
     }
 }
