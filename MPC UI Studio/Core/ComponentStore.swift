@@ -164,16 +164,25 @@ final class ComponentStore {
             source: json["source"]?.stringValue ?? "",
             size: CGSize(width: json["width"]?.doubleValue ?? 0, height: json["height"]?.doubleValue ?? 0),
             folder: folder,
-            kind: kind(of: json["entries"]?.arrayValue ?? []))
+            kind: kind(of: json["entries"]?.arrayValue ?? [], definitions: json["definitions"]?.arrayValue ?? [],
+                       name: json["name"]?.stringValue ?? ""))
     }
 
     /// The kind a saved component is listed under, from the widgets in it. Names, text and pictures that sit
-    /// around a control do not count; two different controls together make a "Group".
-    static func kind(of entries: [JSON]) -> String {
-        let parts = entries.map { entry -> (category: WidgetCategory, data: JSON?) in
+    /// around a control do not count; two different controls together make a "Group". An entry that is a
+    /// shared component is looked into, so a style's slot control is listed by the knob or slider inside it.
+    /// A name ending in a style's control label ("… - Menu Knob") decides on its own.
+    static func kind(of entries: [JSON], definitions: [JSON] = [], name: String = "") -> String {
+        if let byName = styleKind(named: name) { return byName }
+        func flatten(_ entry: JSON, depth: Int) -> [(category: WidgetCategory, data: JSON?)] {
             let component = entry["componentData"]
-            return (WidgetCategory.of(type: component?["type"]?.stringValue ?? "", isContainer: false), component?["data"])
+            let type = component?["type"]?.stringValue ?? ""
+            if depth < 4, let inside = definitions.first(where: { $0["key"]?.stringValue == type })?["value"]?["componentsData"]?.arrayValue {
+                return inside.flatMap { flatten($0, depth: depth + 1) }
+            }
+            return [(WidgetCategory.of(type: type, isContainer: false), component?["data"])]
         }
+        let parts = entries.flatMap { flatten($0, depth: 0) }
         let controls = parts.filter { $0.category != .label && $0.category != .image }
         let categories = Set(controls.map(\.category))
         if categories.count > 1 { return "Groups" }
@@ -191,6 +200,21 @@ final class ComponentStore {
         case .display: return "Displays"
         case .other, .container, .label, .image: return "Other"
         case nil: return parts.contains { $0.category == .label } ? "Text" : "Pictures"
+        }
+    }
+
+    /// The kind a style-made component's name says ("70s Sunburst - Bipolar Knob"), when it does.
+    private static func styleKind(named name: String) -> String? {
+        guard let label = name.components(separatedBy: " - ").last, label != name else { return nil }
+        switch label.lowercased() {
+        case "knob": return "Knobs"
+        case "bipolar knob": return "Bipolar knobs"
+        case "menu knob": return "Menu knobs"
+        case "fader": return "Faders"
+        case "toggle": return "Toggles"
+        case "combobox": return "Combo boxes"
+        case let other where other.hasSuffix("buttons"): return "Radio buttons"
+        default: return nil
         }
     }
 

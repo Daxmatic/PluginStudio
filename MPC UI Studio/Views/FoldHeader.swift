@@ -11,6 +11,8 @@ struct FoldHeader: View {
     let title: String
     let count: Int
     let isOpen: Bool
+    /// True where opening one group folds the others (it only changes the hint).
+    var closesOthers = true
     let action: () -> Void
 
     var body: some View {
@@ -25,7 +27,7 @@ struct FoldHeader: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help(isOpen ? "Fold \(title)" : "Show \(title); the other groups fold")
+        .help(isOpen ? "Fold \(title)" : (closesOthers ? "Show \(title); the other groups fold" : "Show \(title)"))
         .accessibilityValue(isOpen ? "expanded" : "collapsed")
     }
 }
@@ -33,7 +35,7 @@ struct FoldHeader: View {
 extension ComponentStore {
     /// The saved components under their kind, kinds in a fixed order.
     var groupedByKind: [(kind: String, items: [SavedComponent])] {
-        let order = ["Knobs", "Bipolar knobs", "Vertical sliders", "Horizontal sliders", "Buttons", "Buttons with text", "Radio buttons", "Overlays", "Displays", "Text", "Pictures", "Groups", "Other"]
+        let order = ["Knobs", "Bipolar knobs", "Menu knobs", "Faders", "Vertical sliders", "Horizontal sliders", "Toggles", "Buttons", "Buttons with text", "Radio buttons", "Combo boxes", "Overlays", "Displays", "Text", "Pictures", "Groups", "Other"]
         let byKind = Dictionary(grouping: components, by: \.kind)
         return order.compactMap { kind in byKind[kind].map { (kind, $0) } }
             + byKind.keys.filter { !order.contains($0) }.sorted().map { ($0, byKind[$0] ?? []) }
