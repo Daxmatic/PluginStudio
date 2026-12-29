@@ -99,6 +99,42 @@ nonisolated enum TouchFit {
         return (report, pictures.made)
     }
 
+    // MARK: Resizing a definition
+
+    /// Shrink (or grow) the local definition `key` from `old` to `new`, as every use of it is placed: positions and
+    /// sizes follow the new box, knobs keep their size and only move (their film strips are drawn at a fixed size),
+    /// and pictures are redrawn to their entries' new sizes. Returns the new pictures to write, or nil when the
+    /// definition isn't there.
+    static func resizeDefinition(_ key: String, in root: inout JSON, from old: CGSize, to new: CGSize,
+                                 picture: @escaping (String) -> Data?) -> [String: Data]? {
+        let base: JSONPath = [.key("pageData"), .key("componentDefinitions"), .key("localComponentDefinitions")]
+        guard old.width > 0, old.height > 0, new.width > 0, new.height > 0,
+              let index = root.value(at: base)?.arrayValue?.firstIndex(where: { $0["key"]?.stringValue == key }) else { return nil }
+        let listPath = base + [.index(index), .key("value"), .key("componentsData")]
+        guard var list = root.value(at: listPath)?.arrayValue else { return nil }
+        let sx = new.width / old.width, sy = new.height / old.height
+        var changed = Set<Int>()
+        for i in list.indices {
+            guard let r = rect(of: list[i]) else { continue }
+            let resized: CGRect
+            if type(of: list[i]) == "Knob" {
+                resized = CGRect(x: r.midX * sx - r.width / 2, y: r.midY * sy - r.height / 2, width: r.width, height: r.height)
+            } else {
+                resized = CGRect(x: r.minX * sx, y: r.minY * sy, width: r.width * sx, height: r.height * sy)
+            }
+            let whole = CGRect(x: resized.minX.rounded(), y: resized.minY.rounded(),
+                               width: max(1, resized.width.rounded()), height: max(1, resized.height.rounded()))
+            guard whole != r else { continue }
+            setRect(whole, on: &list[i])
+            changed.insert(i)
+        }
+        var report = Report()
+        var pictures = PictureFitter(load: picture)
+        pictures.fit(&list, shared: true, resized: changed, report: &report)
+        root.setValue(.array(list), at: listPath)
+        return pictures.made
+    }
+
     // MARK: Definitions
 
     /// Lay out switch segments and enlarge small controls inside one definition.

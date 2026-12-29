@@ -585,7 +585,7 @@ final class AppModel {
                 skin.setData(at: [.key("textStyle"), .key("font"), .key("height")], .double(stage.minTextPixels), on: node)
                 if skin.canMove(node) {
                     // The bigger box stays inside the label's slot (or its Q-Link row, off the grid).
-                    let limit = node.depth == 0 ? SlotGrid.area(for: node.rect)?.rect ?? tab.row(containing: node.rect) : tab.row(containing: node.rect)
+                    let limit = node.depth == 0 ? SlotGrid.limit(for: node.rect, groups: tab.qlinkBounds) ?? tab.row(containing: node.rect) : tab.row(containing: node.rect)
                     let grown = StageFix.grownBox(node.rect, from: height, to: stage.minTextPixels, limit: limit)
                     if grown != node.rect { skin.setRect(id: node.id, to: grown) }
                 }
@@ -657,11 +657,17 @@ final class AppModel {
         guard let skin, skin.isEditable, let top = skin.topLevelNode(of: node) else { return }
         let members = [top] + skin.companions(of: top)
         let union = members.map(\.rect).reduce(top.rect) { $0.union($1) }
-        let slot = SlotGrid.area(for: union)?.rect ?? SkinDocument.nearestSlot(to: union)
+        let slot = SlotGrid.limit(for: union, groups: skin.currentTab?.qlinkBounds ?? []) ?? SkinDocument.nearestSlot(to: union)
         let factor = min(1, slot.width / union.width, slot.height / union.height)
         var scaledNote = ""
+        let mark = skin.undoMark
+        defer { skin.collapseUndo(since: mark) }
         if factor < 0.999 {
-            if members.count > 1, members.allSatisfy(canScale) {
+            if members.count == 1, top.isContainer, !top.isImported,
+               let uses = resizeSharedComponent(top, to: CGSize(width: min(union.width, slot.width), height: min(union.height, slot.height))) {
+                // A shared component: its definition is resized, and every use of it with it.
+                scaledNote = uses > 1 ? ", with all \(uses) uses of “\(top.type)”" : ", resized"
+            } else if members.count > 1, members.allSatisfy(canScale) {
                 scaleGroup(members, by: factor)
                 scaledNote = ", scaled to \(Int((factor * 100).rounded())) %"
             } else if members.count == 1, canScale(top) {
@@ -678,6 +684,10 @@ final class AppModel {
         let inside = AutoFix.conform(area, minSide: 0, limit: slot)
         let dx = centre ? slot.midX - area.midX : inside.minX - area.minX
         let dy = centre ? slot.midY - area.midY : inside.minY - area.minY
+        if factor >= 0.999, abs(dx) < 0.5, abs(dy) < 0.5 {
+            if !quiet { statusMessage = "“\(top.name)” already fits its slot (\(Int(slot.width)) × \(Int(slot.height)))" }
+            return
+        }
         skin.beginGesture()
         for member in now where skin.canMove(member) {
             skin.setRect(id: member.id, to: member.rect.offsetBy(dx: dx, dy: dy))
@@ -713,7 +723,7 @@ final class AppModel {
             let members = [current] + skin.companions(of: current)
             handled.formUnion(members.map(\.id))
             let union = members.map(\.rect).reduce(current.rect) { $0.union($1) }
-            let slot = SlotGrid.area(for: union)?.rect ?? SkinDocument.nearestSlot(to: union)
+            let slot = SlotGrid.limit(for: union, groups: tab.qlinkBounds) ?? SkinDocument.nearestSlot(to: union)
             let bound = members.contains { $0.handle != nil }
             guard bound, members.count > 1 || current.isContainer, !current.isImported,
                   union.width <= slot.width + 62, union.height <= slot.height + 53,

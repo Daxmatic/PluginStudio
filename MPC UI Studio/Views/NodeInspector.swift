@@ -279,7 +279,7 @@ struct NodeInspector: View {
 
     /// The slot area the widget covers (one slot or a block of them), else the slot nearest its top-left corner.
     private func nearestSlot() -> CGRect {
-        if let area = SlotGrid.area(for: node.rect) { return area.rect }
+        if let limit = SlotGrid.limit(for: node.rect, groups: skin.currentTab?.qlinkBounds ?? []) { return limit }
         let x = QLinks.slotX.min { abs($0 - node.rect.minX) < abs($1 - node.rect.minX) } ?? QLinks.slotX[0]
         let y = QLinks.slotY.min { abs($0 - node.rect.minY) < abs($1 - node.rect.minY) } ?? QLinks.slotY[0]
         return CGRect(x: x, y: y, width: 278, height: 107)

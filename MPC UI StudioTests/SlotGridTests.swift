@@ -58,8 +58,10 @@ struct SlotGridTests {
         #expect(SlotGrid.usesGrid(groups: QLinks.groupBounds(rows: false).compactMap(RectString.parse)))
         // A shorter group of two slots is still on the grid.
         #expect(SlotGrid.usesGrid(groups: [CGRect(x: 13, y: 336, width: 618, height: 127)]))
-        // Layouts of their own: different columns, or groups that frame no block of slots.
-        #expect(!SlotGrid.usesGrid(groups: [CGRect(x: 38, y: 0, width: 248, height: 624), CGRect(x: 358, y: 0, width: 248, height: 624)]))
+        // Narrower frames running down whole columns, centred on the slots, as some templates draw them.
+        #expect(SlotGrid.usesGrid(groups: [CGRect(x: 38, y: 0, width: 248, height: 624), CGRect(x: 358, y: 0, width: 248, height: 624)]))
+        // Layouts of their own: groups that frame no block of slots and run along no whole column or row.
+        #expect(!SlotGrid.usesGrid(groups: [CGRect(x: 19, y: 19, width: 94, height: 426), CGRect(x: 14, y: 450, width: 630, height: 174)]))
         #expect(!SlotGrid.usesGrid(groups: [CGRect(x: 30, y: 194, width: 592, height: 110)]))
         #expect(!SlotGrid.usesGrid(groups: []))
     }
@@ -96,6 +98,59 @@ struct SlotGridTests {
         #expect(doc.currentTab?.nodes.first { $0.name == "A" }?.rect == CGRect(x: 23, y: 45, width: 278, height: 107))
         #expect(doc.currentTab?.nodes.first { $0.name == "B" }?.rect == CGRect(x: 343, y: 196, width: 278, height: 107))
         #expect(doc.undoMark == mark + 1)
+    }
+
+    @Test func aSharedComponentFitsTheNarrowFocusFrameWithAllItsUses() throws {
+        // A template page whose focus frames are columns 248 px wide, centred on the 278 px slots, and a shared
+        // component (focus, name, knob, card picture) placed in two slots at the full slot size.
+        let doc = SkinDocument.blank(in: temp("sharedfit"))
+        let card = try #require(AssetRenderer.render(width: 278, height: 107) { ctx in
+            ctx.setFillColor(RGBA(0x202020).cgColor); ctx.fill(CGRect(x: 0, y: 0, width: 278, height: 107))
+        })
+        try AssetWriter.write(["studio/card.png": try #require(AssetRenderer.png(card))], into: doc.folder)
+        let parts: [JSON] = [
+            EntryBuilder.entry(name: "card", type: "Image", data: .object(JSONObject(pairs: [("image", .string("studio/card.png"))])),
+                               rect: CGRect(x: 0, y: 0, width: 278, height: 107), parameter: nil),
+            EntryBuilder.entry(name: "focus", type: "Focus", data: empty, rect: CGRect(x: 0, y: 0, width: 278, height: 107), parameter: nil),
+            EntryBuilder.entry(name: "name", type: "Label", data: empty, rect: CGRect(x: 15, y: 6, width: 135, height: 34), parameter: nil),
+            EntryBuilder.entry(name: "knob", type: "Knob", data: empty, rect: CGRect(x: 180, y: 14, width: 80, height: 80), parameter: nil)
+        ]
+        let definition = JSON.object(JSONObject(pairs: [("version", .int(2)), ("componentsData", .array(parts))]))
+        let tab = try #require(doc.currentTab)
+        doc.edit { tree in
+            tree.setValue(.array([.object(JSONObject(pairs: [("key", .string("faderBlock")), ("value", definition)]))]),
+                          at: [.key("pageData"), .key("componentDefinitions"), .key("localComponentDefinitions")])
+            tree.setValue(.array(QLinks.slotX.map { JSON.string("\(Int($0) + 15) 0 248 624") }), at: tab.tabPath + [.key("qlinkBoundsData")])
+        }
+        for (x, parameter) in [(663.0, 1), (343.0, 2)] {
+            doc.addComponent(GeneratedComponent(entries: [
+                EntryBuilder.entry(name: "Use \(parameter)", type: "faderBlock", data: empty,
+                                   rect: CGRect(x: x, y: 196, width: 278, height: 107), parameter: parameter)
+            ]))
+        }
+        let model = AppModel(components: ComponentStore(root: temp("sharedfit-store")))
+        model.setPreviewSkin(doc, folder: doc.folder)
+        #expect(SlotGrid.usesGrid(groups: try #require(doc.currentTab).qlinkBounds))
+        let before = SkinLinter.lint(tab: try #require(doc.currentTab), folder: doc.folder).filter { $0.message.contains("sticks out") }
+        #expect(before.count == 2)
+
+        let use = try #require(doc.currentTab?.nodes.first { $0.name == "Use 1" })
+        let mark = doc.undoMark
+        model.fitGroupToSlot(containing: use)
+        let nodes = try #require(doc.currentTab?.nodes)
+        #expect(nodes.first { $0.name == "Use 1" }?.rect == CGRect(x: 678, y: 196, width: 248, height: 107))
+        #expect(nodes.first { $0.name == "Use 2" }?.rect == CGRect(x: 358, y: 196, width: 248, height: 107))
+        let focus = nodes.filter { $0.depth > 0 && $0.type == "Focus" }
+        #expect(focus.count == 2 && focus.allSatisfy { $0.rect.width == 248 })
+        #expect(nodes.filter { $0.depth > 0 && $0.type == "Knob" }.allSatisfy { $0.rect.width == 80 })   // knobs keep their size
+        let picture = try #require(nodes.first { $0.depth > 0 && $0.type == "Image" }?.data["image"]?.stringValue)
+        #expect(picture != "studio/card.png")
+        #expect(TouchFit.pixelSize(at: doc.folder.appending(path: picture)) == CGSize(width: 248, height: 107))
+        #expect(SkinLinter.lint(tab: try #require(doc.currentTab), folder: doc.folder).allSatisfy { !$0.message.contains("sticks out") })
+        #expect(doc.undoMark == mark + 1)
+
+        doc.undo()
+        #expect(doc.currentTab?.nodes.first { $0.name == "Use 1" }?.rect == CGRect(x: 663, y: 196, width: 278, height: 107))
     }
 
     @Test func fixAllBringsComponentsInsideTheirSlotsAsOneUndoStep() throws {

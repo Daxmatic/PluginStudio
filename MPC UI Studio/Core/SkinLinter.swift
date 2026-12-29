@@ -152,8 +152,9 @@ enum SkinLinter {
         var issues: [LintIssue] = []
         for node in tab.nodes where SlotGrid.applies(to: node) {
             guard let slots = SlotGrid.area(for: node.rect) else { continue }
-            let where_ = slots.isSingle ? "its slot" : "its \(slots.sizeText) slot area"
-            let out = SlotGrid.overhang(of: node.rect, in: slots.rect)
+            let limit = SlotGrid.limit(for: node.rect, groups: tab.qlinkBounds) ?? slots.rect
+            let where_ = limit != slots.rect ? "its focus frame" : slots.isSingle ? "its slot" : "its \(slots.sizeText) slot area"
+            let out = SlotGrid.overhang(of: node.rect, in: limit)
             if out > SlotGrid.tolerance {
                 issues.append(LintIssue(severity: .warning,
                                         message: "“\(node.name)” sticks out of \(where_) by \(Int(out.rounded())) px.",

@@ -83,8 +83,8 @@ extension AppModel {
             let members = [current] + skin.companions(of: current)
             handled.formUnion(members.map(\.id))
             let union = members.map(\.rect).reduce(current.rect) { $0.union($1) }
-            guard let slots = SlotGrid.area(for: union),
-                  SlotGrid.overhang(of: union, in: slots.rect) > SlotGrid.tolerance,
+            guard let limit = SlotGrid.limit(for: union, groups: tab.qlinkBounds),
+                  SlotGrid.overhang(of: union, in: limit) > SlotGrid.tolerance,
                   members.allSatisfy(skin.canMove) else { continue }
             fitGroupToSlot(containing: current, quiet: true, centre: false)
             count += 1

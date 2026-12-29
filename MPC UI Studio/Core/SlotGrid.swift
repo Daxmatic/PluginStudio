@@ -62,16 +62,42 @@ nonisolated enum SlotGrid {
                     rows: covered(QLinks.slotY, size: slotSize.height, low: rect.minY, high: rect.maxY, mid: centre.y))
     }
 
-    /// Whether the page is laid out on the slot grid: it has Q-Link focus groups and each one frames a block
-    /// of slots (the generator draws them 10 px around the slots). Pages with a layout of their own, or none,
+    /// Whether the page is laid out on the slot grid: it has Q-Link focus groups, and each one either frames a
+    /// block of slots (the generator draws them 10 px around the slots) or runs down a column (or along a row)
+    /// of slots, centred on it, as some templates draw narrower frames. Pages with a layout of their own, or none,
     /// are left alone by the slot rules.
     static func usesGrid(groups: [CGRect]) -> Bool {
-        !groups.isEmpty && groups.allSatisfy { group in
-            let inner = group.insetBy(dx: 10, dy: 10)
-            let r = block(for: inner).rect
-            return abs(r.minX - inner.minX) <= 4 && abs(r.minY - inner.minY) <= 4
-                && abs(r.maxX - inner.maxX) <= 4 && abs(r.maxY - inner.maxY) <= 4
-        }
+        !groups.isEmpty && groups.allSatisfy { framesBlock($0) || followsLine($0) }
+    }
+
+    private static func framesBlock(_ group: CGRect) -> Bool {
+        let inner = group.insetBy(dx: 10, dy: 10)
+        let r = block(for: inner).rect
+        return abs(r.minX - inner.minX) <= 4 && abs(r.minY - inner.minY) <= 4
+            && abs(r.maxX - inner.maxX) <= 4 && abs(r.maxY - inner.maxY) <= 4
+    }
+
+    /// A frame down a whole column of slots (or along a whole row), centred on it.
+    private static func followsLine(_ group: CGRect) -> Bool {
+        let grid = bounds
+        let column = group.minY <= grid.minY + 4 && group.maxY >= grid.maxY - 4
+            && QLinks.slotX.contains { abs($0 + slotSize.width / 2 - group.midX) <= 4 } && group.width >= slotSize.width * 0.6
+        let row = group.minX <= grid.minX + 4 && group.maxX >= grid.maxX - 4
+            && QLinks.slotY.contains { abs($0 + slotSize.height / 2 - group.midY) <= 4 } && group.height >= slotSize.height * 0.6
+        return column || row
+    }
+
+    /// Where a component covering `rect` belongs: its slot area, narrowed to the focus frame around it when that
+    /// frame is narrower than the slots (so the frame the MPC draws surrounds the whole component).
+    static func limit(for rect: CGRect, groups: [CGRect]) -> CGRect? {
+        guard let area = area(for: rect) else { return nil }
+        let slots = area.rect
+        let centre = CGPoint(x: slots.midX, y: slots.midY)
+        guard let group = groups.filter({ $0.contains(centre) }).min(by: { $0.width * $0.height < $1.width * $1.height }) else { return slots }
+        let inner = slots.intersection(group)
+        // A frame that cuts away much of the area is one the component crosses; that is reported on its own.
+        guard !inner.isNull, inner.width >= slots.width * 0.6, inner.height >= slots.height * 0.6 else { return slots }
+        return inner
     }
 
     /// How far `rect` reaches outside `area` at its worst side, in pixels (0 when inside).
