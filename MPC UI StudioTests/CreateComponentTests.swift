@@ -61,3 +61,32 @@ struct CreateComponentTests {
         #expect(types == ["Row", "Row_2"])
     }
 }
+
+@MainActor
+struct ComponentMoveTests {
+    @Test func aSelectedComponentMovesAsOneThingEvenWithItsPartsSelected() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "mpcstudio-move-\(UUID().uuidString)")
+        let skin = SkinDocument.blank(in: folder)
+        var options = LibraryOptions()
+        options.parameter = 7
+        options.origin = CGPoint(x: 100, y: 100)
+        let item = try #require(ComponentLibrary.items.first { $0.id == "toggle-lamp" })
+        let made = try #require(item.make(.inkOnPaper, options))
+        try AssetWriter.write(made.assets, into: folder)
+        skin.addComponent(made)
+        let model = AppModel()
+        model.setPreviewSkin(skin, folder: folder)
+        let parts = try #require(skin.currentTab?.nodes.filter { $0.depth == 0 })
+        let id = try #require(model.createComponent(named: "B1", from: parts))
+
+        let before = try #require(skin.currentTab?.nodes.map { ($0.id, $0.rect) })
+        // The component and all its parts selected, as when you click the component in Layers.
+        skin.move(ids: skin.family(of: id), by: CGSize(width: 10, height: 5))
+        let after = try #require(skin.currentTab?.nodes)
+        for (nodeID, rect) in before {
+            let moved = try #require(after.first { $0.id == nodeID })
+            // Every node, the parts included, ends up exactly 10, 5 further: nothing moved twice.
+            #expect(moved.rect.origin == CGPoint(x: rect.origin.x + 10, y: rect.origin.y + 5))
+        }
+    }
+}

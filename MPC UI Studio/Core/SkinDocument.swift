@@ -257,7 +257,13 @@ final class SkinDocument {
 
     func move(ids: Set<String>, by delta: CGSize) {
         guard let tab = currentTab else { return }
-        let targets = tab.nodes.filter { ids.contains($0.id) && canMove($0) }
+        var targets = tab.nodes.filter { ids.contains($0.id) && canMove($0) }
+        // A component moves as one thing: when it is selected, its parts (selected along with it) are carried by
+        // it. Moving them as well would shift them twice, and inside a shared definition, for every copy.
+        let movingTops = Set(targets.filter { $0.depth == 0 }.map(\.id))
+        if !movingTops.isEmpty {
+            targets.removeAll { $0.depth > 0 && topLevelNode(of: $0).map { movingTops.contains($0.id) } == true }
+        }
         guard !targets.isEmpty else { return }
         edit { tree in
             for node in targets {

@@ -79,6 +79,9 @@ struct CanvasView: View {
         .focusEffectDisabled()
         .onKeyPress(phases: [.down, .repeat]) { press in handleKey(press) }
         .onAppear { focused = true }
+        // Picking something in the Layers or Components list hands the keyboard back to the canvas, so the arrow
+        // keys nudge what you picked (Shift = 10 px) instead of walking down the list.
+        .onChange(of: skin.selection) { focused = true }
     }
 
     // MARK: Gestures
