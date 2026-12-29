@@ -58,16 +58,10 @@ struct MPCJSONTests {
     }
 }
 
-// MARK: - Round trip against a real shipped skin
+// MARK: - Round trip against a skin project
 
-private let fabricSkins = URL(fileURLWithPath:
-    "/Users/dax/Development/projects/audio/mpc-plugins/AIR_Fabric_Select/Plugin Skins")
-
+@MainActor
 struct FabricRoundTripTests {
-
-    private static var available: Bool {
-        FileManager.default.fileExists(atPath: fabricSkins.appending(path: "TUI.json").path)
-    }
 
     /// Counts every member of the tree, so a dropped duplicate key is caught.
     private func memberCount(_ json: JSON) -> Int {
@@ -78,9 +72,11 @@ struct FabricRoundTripTests {
         }
     }
 
-    @Test(.enabled(if: FabricRoundTripTests.available), arguments: ["TUI.json", "GUI.json", "Q-Links.json"])
+    @Test(arguments: ["TUI.json", "GUI.json", "Q-Links.json"])
     func structureSurvivesRoundTrip(file: String) throws {
-        let data = try Data(contentsOf: fabricSkins.appending(path: file))
+        let project = try TestSkins.makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let data = try Data(contentsOf: project.appending(path: file))
         let first = try JSONParser.parse(data)
         let second = try JSONParser.parse(JSONWriter.data(first))
         // Exact structural equality: same members, same order, same duplicates.
@@ -88,19 +84,30 @@ struct FabricRoundTripTests {
         #expect(memberCount(first) == memberCount(second))
     }
 
-    @Test(.enabled(if: FabricRoundTripTests.available))
-    func qlinksIsByteIdentical() throws {
-        let data = try Data(contentsOf: fabricSkins.appending(path: "Q-Links.json"))
+    @Test func qlinksIsByteIdentical() throws {
+        let project = try TestSkins.makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let data = try Data(contentsOf: project.appending(path: "Q-Links.json"))
         let json = try JSONParser.parse(data)
         #expect(JSONWriter.data(json) == data)
     }
 
-    @Test(.enabled(if: FabricRoundTripTests.available))
-    func overlayDuplicateVersionKeysSurvive() throws {
-        let data = try Data(contentsOf: fabricSkins.appending(path: "TUI.json"))
+    @Test func overlayDuplicateVersionKeysSurvive() throws {
+        let project = try TestSkins.makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let data = try Data(contentsOf: project.appending(path: "TUI.json"))
         let output = String(decoding: JSONWriter.data(try JSONParser.parse(data)), as: UTF8.self)
         let before = String(decoding: data, as: UTF8.self).components(separatedBy: "\"version\"").count
         let after = output.components(separatedBy: "\"version\"").count
         #expect(before == after)
+        // The fixture really has an object with two "version" keys, so this test can fail.
+        func hasDuplicate(_ json: JSON) -> Bool {
+            switch json {
+            case .array(let a): return a.contains(where: hasDuplicate)
+            case .object(let o): return o.all("version").count > 1 || o.members.contains { hasDuplicate($0.value) }
+            default: return false
+            }
+        }
+        #expect(hasDuplicate(try JSONParser.parse(data)))
     }
 }

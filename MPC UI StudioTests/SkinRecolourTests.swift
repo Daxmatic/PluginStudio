@@ -70,13 +70,10 @@ struct SkinRecolourTests {
         #expect(result.accents == 1)
     }
 
-    nonisolated private static let fabricSkin = URL(fileURLWithPath: "/Users/dax/Development/projects/audio/mpc-plugins/AIR_Fabric_Select/Plugin Skins")
-
-    @Test(.enabled(if: FileManager.default.fileExists(atPath: SkinRecolourTests.fabricSkin.appending(path: "TUI.json").path),
-                   "The AIR Fabric Select skin is not on this machine"))
-    func fabricRecolourKeepsEveryWidgetAndDuplicateKeys() throws {
-        let folder = Self.fabricSkin
-        let tui = try JSONParser.parse(try Data(contentsOf: folder.appending(path: "TUI.json")))
+    @Test func aSkinProjectRecoloursKeepingEveryWidgetAndDuplicateKeys() throws {
+        let project = try TestSkins.makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let tui = try JSONParser.parse(try Data(contentsOf: project.appending(path: "TUI.json")))
         let result = SkinRecolour.recoloured(tui, to: .inkOnPaper)
         #expect(result.total > 0)
         #expect(SkinScene.tabs(from: result.json).map { $0.nodes.count } == SkinScene.tabs(from: tui).map { $0.nodes.count })

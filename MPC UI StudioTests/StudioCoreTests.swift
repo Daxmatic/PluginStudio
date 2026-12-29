@@ -202,36 +202,34 @@ struct SkinEditingTests {
     }
 }
 
-// MARK: - Real skin
+// MARK: - Skin project
 
+@MainActor
 struct FabricSceneTests {
-    private static let skins = URL(fileURLWithPath:
-        "/Users/dax/Development/projects/audio/mpc-plugins/AIR_Fabric_Select/Plugin Skins")
-    private static var available: Bool {
-        FileManager.default.fileExists(atPath: skins.appending(path: "TUI.json").path)
-    }
 
-    @Test(.enabled(if: FabricSceneTests.available))
-    func fabricOpensWithTabsAndWidgets() throws {
-        let data = try Data(contentsOf: Self.skins.appending(path: "TUI.json"))
+    @Test func fabricOpensWithTabsAndWidgets() throws {
+        let project = try TestSkins.makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let data = try Data(contentsOf: project.appending(path: "TUI.json"))
         let tabs = SkinScene.tabs(from: try JSONParser.parse(data))
         #expect(!tabs.isEmpty)
         let nodes = tabs.flatMap(\.nodes)
         #expect(!nodes.isEmpty)
         let types = Set(nodes.map(\.type))
-        #expect(types.contains("Knob") || types.contains("Button") || types.contains("Image"))
+        #expect(types.contains("Knob") && types.contains("Button"))
         // Node ids are unique within a tab.
         for tab in tabs { #expect(Set(tab.nodes.map(\.id)).count == tab.nodes.count) }
     }
 
-    @MainActor
-    @Test(.enabled(if: FabricSceneTests.available))
-    func editingKeepsDuplicateVersionKeys() throws {
-        let doc = try SkinDocument.open(Self.skins, isEditable: true)
+    @Test func editingKeepsDuplicateVersionKeys() throws {
+        let project = try TestSkins.makeProject()
+        defer { try? FileManager.default.removeItem(at: project) }
+        let doc = try SkinDocument.open(project, isEditable: true)
         let before = JSONWriter.string(doc.tui).components(separatedBy: "\"version\"").count
-        if let node = doc.currentTab?.nodes.first(where: { doc.canMove($0) }) {
-            doc.move(ids: [node.id], by: CGSize(width: 5, height: 5))
-        }
+        let node = try #require(doc.currentTab?.nodes.first(where: { doc.canMove($0) }))
+        let rect = node.rect
+        doc.move(ids: [node.id], by: CGSize(width: 5, height: 5))
+        #expect(doc.node(id: node.id)?.rect.origin == CGPoint(x: rect.minX + 5, y: rect.minY + 5))
         let after = JSONWriter.string(doc.tui).components(separatedBy: "\"version\"").count
         #expect(before == after)
     }
