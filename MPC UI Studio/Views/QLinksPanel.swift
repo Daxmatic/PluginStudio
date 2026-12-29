@@ -45,9 +45,14 @@ struct QLinksPanel: View {
                 .background(.orange.opacity(0.18), in: RoundedRectangle(cornerRadius: 8))
         }
 
-        Picker("Groups", selection: Binding(get: { direction }, set: { skin.setQLinkDirection($0, for: tab) })) {
-            Text("Columns").tag(BankDirection.column)
-            Text("Rows").tag(BankDirection.row)
+        Picker("Groups", selection: Binding(
+            get: { direction.isRows },
+            set: { rows in
+                guard rows != direction.isRows else { return }
+                skin.setQLinkDirection(rows ? .rowTopDown : .column, for: tab)
+            })) {
+            Text("Columns").tag(false)
+            Text("Rows").tag(true)
         }
         .pickerStyle(.segmented)
         .disabled(!skin.isEditable)
@@ -58,6 +63,8 @@ struct QLinksPanel: View {
         }
         .disabled(!skin.isEditable)
         .help("The order a controller with fewer than 16 knobs steps through the groups")
+
+        QLinkFramesSection(skin: skin, tab: tab, rows: direction.isRows)
 
         let values = assignments ?? Array(repeating: -1, count: 16)
         VStack(spacing: 6) {

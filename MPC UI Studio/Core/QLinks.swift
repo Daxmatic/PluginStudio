@@ -12,7 +12,8 @@ import CoreGraphics
 import Foundation
 
 nonisolated enum BankDirection: String, CaseIterable, Identifiable, Sendable {
-    case column = "Column", columnBottomUp = "ColumnBottomUp", row = "Row", rowTopDown = "RowTopDown"
+    // Declared in the order the Q-Links panel lists them.
+    case rowTopDown = "RowTopDown", row = "Row", column = "Column", columnBottomUp = "ColumnBottomUp"
     var id: String { rawValue }
 
     var label: String {

@@ -6,6 +6,7 @@
 //  through the same save as the skin.
 //
 
+import CoreGraphics
 import Foundation
 
 extension SkinDocument {
@@ -35,6 +36,13 @@ extension SkinDocument {
             let i = Self.ensureEntry(&q, for: tab)
             q.setValue(.string(direction.rawValue), at: Self.entryPath(i) + [.key("Bank Direction")])
         })
+    }
+
+    /// Replace the page's focus frames (the dashed rectangles), as one undo step.
+    func setQLinkFrames(_ frames: [CGRect], for tab: SkinTab) {
+        edit { tree in
+            tree.setValue(.array(frames.map { JSON.string(RectString.format($0)) }), at: tab.tabPath + [.key("qlinkBoundsData")])
+        }
     }
 
     /// Q-Link `number` (1...16) edits parameter `parameter` (-1 = none).
