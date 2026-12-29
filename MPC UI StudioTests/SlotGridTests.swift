@@ -82,6 +82,22 @@ struct SlotGridTests {
         #expect(about("Hangs out").contains { $0.contains("sticks out of its slot by 23 px") })
     }
 
+    @Test func severalSelectedComponentsFitToTheirSlotsInOneUndoStep() throws {
+        let doc = SkinDocument.blank(in: temp("fitmany"))
+        doc.addComponent(GeneratedComponent(entries: [
+            EntryBuilder.entry(name: "A", type: "tape knobUni", data: empty, rect: CGRect(x: 30, y: 60, width: 278, height: 107), parameter: 1),
+            EntryBuilder.entry(name: "B", type: "tape knobUni", data: empty, rect: CGRect(x: 360, y: 200, width: 278, height: 107), parameter: 2)
+        ]))
+        let model = AppModel(components: ComponentStore(root: temp("fitmany-store")))
+        model.setPreviewSkin(doc, folder: doc.folder)
+        let tops = try #require(doc.currentTab?.nodes.filter { $0.depth == 0 })
+        let mark = doc.undoMark
+        model.fitToSlots(doc.componentTops(of: tops))
+        #expect(doc.currentTab?.nodes.first { $0.name == "A" }?.rect == CGRect(x: 23, y: 45, width: 278, height: 107))
+        #expect(doc.currentTab?.nodes.first { $0.name == "B" }?.rect == CGRect(x: 343, y: 196, width: 278, height: 107))
+        #expect(doc.undoMark == mark + 1)
+    }
+
     @Test func fixAllBringsComponentsInsideTheirSlotsAsOneUndoStep() throws {
         let doc = SkinDocument.blank(in: temp("slotfix"))
         let moved = CGRect(x: 353, y: 230, width: 278, height: 107)              // 10 px right, 34 px down of its slot

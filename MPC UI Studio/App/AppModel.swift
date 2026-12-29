@@ -686,6 +686,19 @@ final class AppModel {
         if !quiet { statusMessage = "Fitted “\(top.name)” to its slot\(scaledNote)" }
     }
 
+    /// Fit several components to their slots, as one undo step.
+    func fitToSlots(_ components: [SceneNode]) {
+        guard let skin, skin.isEditable, !components.isEmpty else { return }
+        guard components.count > 1 else { fitGroupToSlot(containing: components[0]); return }
+        let mark = skin.undoMark
+        // Fitting moves and rescales entries in place, so their ids stay valid from one to the next.
+        for component in components {
+            if let current = skin.node(id: component.id) { fitGroupToSlot(containing: current, quiet: true) }
+        }
+        skin.collapseUndo(since: mark)
+        statusMessage = "Fitted \(components.count) components to their slots"
+    }
+
     /// Fit every slot component on the current page into its slot, as one undo step: components (and
     /// multi-entry controls such as a fader or the combobox) that are bound to a parameter and sit near the
     /// 4 x 4 grid. Panels, headings and loose widgets are left alone.

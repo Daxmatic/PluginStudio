@@ -13,12 +13,30 @@ struct MultiInspector: View {
     let nodes: [SceneNode]
     @State private var showScale = false
     @State private var showSwapAll = false
+    @State private var showSwapOne = false
     @State private var percent = 100.0
 
     var body: some View {
         let union = nodes.map(\.rect).reduce(nodes[0].rect) { $0.union($1) }
         let components = skin.componentTops(of: nodes)
-        SectionBox("\(nodes.count) controls selected") {
+        SectionBox(title(components)) {
+            // A whole component (its parts selected together) gets the same actions as a single widget.
+            if components.count == 1, let component = components.first, !component.isImported {
+                Button { showSwapOne = true } label: { Label("Swap component…", systemImage: "arrow.triangle.2.circlepath") }
+                    .buttonStyle(.bordered)
+                    .help("Replace this component with one from the Library or My Components. It keeps its parameter and place")
+                    .popover(isPresented: $showSwapOne, arrowEdge: .leading) {
+                        SwapPopover(skin: skin, node: component, dismiss: { showSwapOne = false })
+                    }
+            }
+            if !components.isEmpty {
+                Button(action: fitToSlots) {
+                    Label(components.count == 1 ? "Fit component to slot" : "Fit \(components.count) components to their slots",
+                          systemImage: "rectangle.center.inset.filled")
+                }
+                .buttonStyle(.bordered)
+                .help("Shrink each component to its slot (or the block of slots it covers) if it is larger, then centre it there")
+            }
             if components.count > 1 {
                 Button { showSwapAll = true } label: { Label("Swap \(components.count) components…", systemImage: "arrow.triangle.2.circlepath") }
                     .buttonStyle(.bordered)
@@ -52,6 +70,16 @@ struct MultiInspector: View {
                 .popover(isPresented: $showScale, arrowEdge: .leading) { groupScalePopover }
         }
         .disabled(!skin.isEditable)
+    }
+
+    /// "Interval 2 (5 parts)" for one component, else how many controls and components are selected.
+    private func title(_ components: [SceneNode]) -> String {
+        if components.count == 1, let only = components.first { return "\(only.name) (\(nodes.count) parts)" }
+        return "\(nodes.count) controls selected" + (components.count > 1 ? " in \(components.count) components" : "")
+    }
+
+    private func fitToSlots() {
+        model.fitToSlots(skin.componentTops(of: nodes))
     }
 
     private var groupScalePopover: some View {
