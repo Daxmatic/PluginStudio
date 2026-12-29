@@ -24,15 +24,17 @@ extension SkinDocument {
 
         func joins(_ c: SceneNode) -> Bool {
             if c.type == "Image" && c.handle == nil { return union.insetBy(dx: -6, dy: -6).contains(c.rect) }
+            // A caption on top of a switch segment: a Label on the component's own parameter, inside it. Skipping
+            // these also cut off the tap buttons stored after them, so a swap left both behind on the page.
+            if c.type == "Label" {
+                guard let handle, c.handle == handle else { return false }
+                return union.insetBy(dx: -2, dy: -2).contains(c.rect)
+            }
             guard let h = c.handle, h == handle || tops[lo...hi].contains(where: { $0.handle == h }),
-                  c.type != "Label", c.rect.intersects(union.insetBy(dx: -2, dy: -2)) else { return false }
+                  c.rect.intersects(union.insetBy(dx: -2, dy: -2)) else { return false }
             // The same kind of control only belongs when it sits beside the others (a radio group's buttons),
             // not on top of one (a duplicate).
-            let members = tops[lo...hi]
-            if members.contains(where: { $0.type == c.type }) {
-                return !members.contains { $0.rect.intersects(c.rect.insetBy(dx: 3, dy: 3)) }
-            }
-            return true
+            return !tops[lo...hi].contains { $0.type == c.type && $0.rect.intersects(c.rect.insetBy(dx: 3, dy: 3)) }
         }
         var grew = true
         while grew {

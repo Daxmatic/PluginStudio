@@ -383,6 +383,36 @@ struct StepperComponentTests {
         #expect(doc.currentTab?.nodes.filter { $0.depth == 0 }.isEmpty == true)
     }
 
+    @Test func aSwitchsCaptionsAndTapButtonsSwapWithIt() throws {
+        // A style switch as stored in the skin: the switch, then one caption Label per segment, then one tap
+        // Button per segment, all on the same parameter. A knob beside it, with its own name label, stays.
+        let empty = JSON.object(JSONObject(pairs: []))
+        var entries = [EntryBuilder.entry(name: "Dist Type", type: "tape radio3", data: empty,
+                                          rect: CGRect(x: 343, y: 346, width: 278, height: 107), parameter: 10)]
+        let segments = (0..<3).map { CGRect(x: 358 + 85 * $0, y: 390, width: 77, height: 56) }
+        entries += segments.enumerated().map { EntryBuilder.entry(name: "seg \($0.offset)", type: "Label", data: empty, rect: $0.element, parameter: 10) }
+        entries += segments.enumerated().map { EntryBuilder.entry(name: "seg \($0.offset) tap", type: "Button", data: empty, rect: $0.element, parameter: 10) }
+        entries.append(EntryBuilder.entry(name: "Drive", type: "tape knobUni", data: empty,
+                                          rect: CGRect(x: 640, y: 346, width: 278, height: 107), parameter: 11))
+        entries.append(EntryBuilder.entry(name: "Drive name", type: "Label", data: empty,
+                                          rect: CGRect(x: 660, y: 420, width: 100, height: 20), parameter: 11))
+        let doc = SkinDocument.blank(in: temp("switch"))
+        doc.addComponent(GeneratedComponent(entries: entries))
+        let tops = try #require(doc.currentTab?.nodes.filter { $0.depth == 0 })
+        let radio = try #require(tops.first { $0.type == "tape radio3" })
+        #expect(doc.companions(of: radio).count == 6)
+        #expect(doc.companions(of: radio).allSatisfy { $0.handle == "Parameter 10" })
+
+        let item = try #require(ComponentLibrary.items.first { $0.id == "toggle-lamp" })
+        var o = LibraryOptions(); o.parameter = 10
+        let lamp = try #require(item.make(Theme.all[0], o))
+        try AssetWriter.write(lamp.assets, into: doc.folder)
+        doc.addComponent(lamp, replacing: radio.id)
+        let left = doc.currentTab?.nodes.filter { $0.depth == 0 }.map(\.name) ?? []
+        #expect(!left.contains { $0.hasPrefix("seg") || $0 == "Dist Type" })
+        #expect(left.contains("Drive") && left.contains("Drive name"))
+    }
+
     @Test func deletingAPartInsideAComponentRemovesTheWholeComponent() throws {
         let made = try stepper()
         let doc = SkinDocument.blank(in: temp("partdelete"))
