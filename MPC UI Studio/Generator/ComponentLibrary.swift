@@ -16,7 +16,8 @@ import Foundation
 nonisolated enum EntryBuilder {
 
     static func entry(name: String, type: String, data: JSON, rect: CGRect, parameter: Int?,
-                      focusable: Bool = true, hideWhenInvalid: Bool = true) -> JSON {
+                      focusable: Bool = true, hideWhenInvalid: Bool = true,
+                      visibleWhen: (parameter: Int, choice: Int, count: Int)? = nil) -> JSON {
         let componentData = JSON.object(JSONObject(pairs: [
             ("version", .int(1)), ("name", .string(name)), ("type", .string(type)), ("data", data)
         ]))
@@ -25,14 +26,20 @@ nonisolated enum EntryBuilder {
             map.append(.object(JSONObject(pairs: [("key", .string("Data")), ("value", .string("Parameter \(parameter)"))])))
         }
         let remapping = JSON.object(JSONObject(pairs: [("version", .int(1)), ("map", .array(map))]))
-        let bounds = JSON.object(JSONObject(pairs: [
-            ("version", .int(1)),
+        var boundsPairs: [(String, JSON)] = [
+            ("version", .int(visibleWhen == nil ? 1 : 2)),
             ("acceptsHWFocus", .string(focusable ? "Yes" : "No")),
-            ("showWhenDataModelInvalid", .string(parameter != nil && hideWhenInvalid ? "Hide" : "Show")),
+            ("showWhenDataModelInvalid", .string((parameter != nil && hideWhenInvalid) || visibleWhen != nil ? "Hide" : "Show")),
             ("whenVisible", .string("Always")),
             ("boundsType", .string("Absolute")),
             ("bounds", .string(RectString.format(rect)))
-        ]))
+        ]
+        // Shown only while a choice parameter has this value (the page layers of the skins that switch screens).
+        if let visibleWhen {
+            boundsPairs.append(("additionalInvalidatingHandles", .array([
+                .string("IndexedEnabling/\(visibleWhen.choice)/\(visibleWhen.count)/Parameter \(visibleWhen.parameter)")])))
+        }
+        let bounds = JSON.object(JSONObject(pairs: boundsPairs))
         return .object(JSONObject(pairs: [
             ("version", .int(2)), ("componentData", componentData),
             ("handle remapping", remapping), ("bounds", bounds)
@@ -115,7 +122,7 @@ nonisolated enum ComponentLibrary {
 
     static func slug(_ theme: Theme) -> String { theme.id + "-" + theme.accent.argbString.suffix(6) }
 
-    static let items: [LibraryItem] = knobItems + faderItems + buttonItems + stepperItems + overlayItems + panelItems + textItems + displayItems
+    static let items: [LibraryItem] = knobItems + faderItems + buttonItems + stepperItems + overlayItems + panelItems + textItems + displayItems + screenItems
 
     static func items(in category: LibraryCategory) -> [LibraryItem] { items.filter { $0.category == category } }
 
