@@ -64,7 +64,6 @@ struct MultiInspector: View {
             }
             Text("Distribute").font(.caption).foregroundStyle(.secondary)
             let unitCount = skin.units(of: nodes).count
-            let hasFrame = skin.frame(around: skin.units(of: nodes)) != nil
             HStack {
                 Button { skin.distribute(nodes, horizontal: true) } label: { Label("Horizontally", systemImage: "distribute.horizontal.center") }
                     .help("Equal gaps from left to right. The outer two stay where they are")
@@ -72,13 +71,6 @@ struct MultiInspector: View {
                     .help("Equal gaps from top to bottom. The outer two stay where they are")
             }
             .disabled(unitCount < 3)
-            HStack {
-                Button { skin.distribute(nodes, horizontal: true, inFrame: true) } label: { Label("Across frame", systemImage: "arrow.left.and.right.square") }
-                    .help("Equal gaps between the components and to both edges of their Q-Link frame")
-                Button { skin.distribute(nodes, horizontal: false, inFrame: true) } label: { Label("Down frame", systemImage: "arrow.up.and.down.square") }
-                    .help("Equal gaps between the components and to the top and bottom of their Q-Link frame")
-            }
-            .disabled(unitCount < 2 || !hasFrame)
             Text("Each component moves as one piece, with all of its parts.")
                 .font(.caption2).foregroundStyle(.secondary)
             Text("Scale").font(.caption).foregroundStyle(.secondary)

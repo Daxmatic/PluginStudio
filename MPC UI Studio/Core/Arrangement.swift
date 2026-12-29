@@ -32,27 +32,18 @@ nonisolated enum Arrangement {
     }
 
     /// How far each rect must move so the gaps between neighbours are equal along `horizontal`.
-    /// Without `frame` the outermost two stay where they are. With a frame the row fills it: equal gaps
-    /// between the components and the same gap to each edge of the frame.
-    static func distribute(_ rects: [CGRect], horizontal: Bool, in frame: CGRect? = nil) -> [CGSize] {
-        guard rects.count > (frame == nil ? 2 : 1) else { return rects.map { _ in .zero } }
+    /// The outermost two stay where they are.
+    static func distribute(_ rects: [CGRect], horizontal: Bool) -> [CGSize] {
+        guard rects.count > 2 else { return rects.map { _ in .zero } }
         func lo(_ r: CGRect) -> CGFloat { horizontal ? r.minX : r.minY }
         func size(_ r: CGRect) -> CGFloat { horizontal ? r.width : r.height }
         let order = rects.indices.sorted { lo(rects[$0]) < lo(rects[$1]) }
         let total = order.reduce(CGFloat(0)) { $0 + size(rects[$1]) }
-        var start: CGFloat, gap: CGFloat
-        if let frame {
-            let from = horizontal ? frame.minX : frame.minY, length = horizontal ? frame.width : frame.height
-            gap = max(0, (length - total) / CGFloat(order.count + 1))
-            start = from + gap
-        } else {
-            let first = rects[order[0]], last = rects[order[order.count - 1]]
-            let span = (horizontal ? last.maxX : last.maxY) - lo(first)
-            gap = (span - total) / CGFloat(order.count - 1)
-            start = lo(first)
-        }
+        let first = rects[order[0]], last = rects[order[order.count - 1]]
+        let span = (horizontal ? last.maxX : last.maxY) - lo(first)
+        let gap = (span - total) / CGFloat(order.count - 1)
         var moves = [CGSize](repeating: .zero, count: rects.count)
-        var cursor = start
+        var cursor = lo(first)
         for index in order {
             let delta = cursor - lo(rects[index])
             moves[index] = horizontal ? CGSize(width: delta, height: 0) : CGSize(width: 0, height: delta)
@@ -78,21 +69,13 @@ extension SkinDocument {
         }
     }
 
-    /// The smallest Q-Link focus frame around the units, if there is one.
-    func frame(around units: [Unit]) -> CGRect? {
-        guard let first = units.first, let tab = currentTab else { return nil }
-        return tab.row(containing: units.dropFirst().reduce(first.rect) { $0.union($1.rect) })
-    }
-
     func align(_ nodes: [SceneNode], to edge: AlignEdge) {
         apply(Arrangement.align(units(of: nodes).map(\.rect), to: edge), to: units(of: nodes))
     }
 
-    func distribute(_ nodes: [SceneNode], horizontal: Bool, inFrame: Bool = false) {
+    func distribute(_ nodes: [SceneNode], horizontal: Bool) {
         let all = units(of: nodes)
-        let frame = inFrame ? frame(around: all) : nil
-        if inFrame, frame == nil { return }
-        apply(Arrangement.distribute(all.map(\.rect), horizontal: horizontal, in: frame), to: all)
+        apply(Arrangement.distribute(all.map(\.rect), horizontal: horizontal), to: all)
     }
 
     private func apply(_ moves: [CGSize], to units: [Unit]) {

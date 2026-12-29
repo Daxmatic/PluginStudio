@@ -19,14 +19,6 @@ struct ArrangementTests {
         #expect(out[0].minX == 0 && out[2].maxX == 600)
     }
 
-    @Test func distributingInAFrameLeavesEqualMarginsToo() {
-        let rects = [CGRect(x: 30, y: 0, width: 100, height: 10), CGRect(x: 500, y: 0, width: 100, height: 10)]
-        let frame = CGRect(x: 0, y: 0, width: 400, height: 50)
-        let out = apply(rects, Arrangement.distribute(rects, horizontal: true, in: frame))
-        #expect(abs(out[0].minX - (out[1].minX - out[0].maxX)) < 0.001)
-        #expect(abs((frame.maxX - out[1].maxX) - out[0].minX) < 0.001)
-    }
-
     @Test func aligningMovesOnlyAlongTheOtherAxis() {
         let rects = [CGRect(x: 10, y: 5, width: 20, height: 20), CGRect(x: 50, y: 40, width: 30, height: 10)]
         let out = apply(rects, Arrangement.align(rects, to: .left))
