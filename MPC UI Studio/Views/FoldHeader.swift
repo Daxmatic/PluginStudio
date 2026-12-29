@@ -33,7 +33,7 @@ struct FoldHeader: View {
 extension ComponentStore {
     /// The saved components under their kind, kinds in a fixed order.
     var groupedByKind: [(kind: String, items: [SavedComponent])] {
-        let order = ["Knobs", "Sliders & faders", "Buttons", "Overlays", "Displays", "Text", "Pictures", "Groups", "Other"]
+        let order = ["Knobs", "Bipolar knobs", "Vertical sliders", "Horizontal sliders", "Buttons", "Buttons with text", "Radio buttons", "Overlays", "Displays", "Text", "Pictures", "Groups", "Other"]
         let byKind = Dictionary(grouping: components, by: \.kind)
         return order.compactMap { kind in byKind[kind].map { (kind, $0) } }
             + byKind.keys.filter { !order.contains($0) }.sorted().map { ($0, byKind[$0] ?? []) }

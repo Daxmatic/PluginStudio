@@ -170,19 +170,27 @@ final class ComponentStore {
     /// The kind a saved component is listed under, from the widgets in it. Names, text and pictures that sit
     /// around a control do not count; two different controls together make a "Group".
     static func kind(of entries: [JSON]) -> String {
-        let categories = entries.map {
-            WidgetCategory.of(type: $0["componentData"]?["type"]?.stringValue ?? "", isContainer: false)
+        let parts = entries.map { entry -> (category: WidgetCategory, data: JSON?) in
+            let component = entry["componentData"]
+            return (WidgetCategory.of(type: component?["type"]?.stringValue ?? "", isContainer: false), component?["data"])
         }
-        let controls = Set(categories.filter { $0 != .label && $0 != .image })
-        if controls.count > 1 { return "Groups" }
-        switch controls.first {
-        case .knob: return "Knobs"
-        case .slider: return "Sliders & faders"
-        case .button: return "Buttons"
+        let controls = parts.filter { $0.category != .label && $0.category != .image }
+        let categories = Set(controls.map(\.category))
+        if categories.count > 1 { return "Groups" }
+        let hasText = parts.contains { $0.category == .label }
+        switch categories.first {
+        case .knob:
+            return controls.contains { $0.data?["polarity"]?.stringValue == "BiPolar" } ? "Bipolar knobs" : "Knobs"
+        case .slider:
+            let direction = controls.first.flatMap { $0.data?["direction"]?.stringValue ?? $0.data?["dragOrientation"]?.stringValue }
+            return direction == "Horizontal" ? "Horizontal sliders" : "Vertical sliders"
+        case .button:
+            if controls.count > 1 { return "Radio buttons" }
+            return hasText ? "Buttons with text" : "Buttons"
         case .overlay: return "Overlays"
         case .display: return "Displays"
         case .other, .container, .label, .image: return "Other"
-        case nil: return categories.contains(.label) ? "Text" : "Pictures"
+        case nil: return parts.contains { $0.category == .label } ? "Text" : "Pictures"
         }
     }
 

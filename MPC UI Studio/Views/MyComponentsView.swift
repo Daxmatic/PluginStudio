@@ -17,6 +17,8 @@ struct MyComponentsView: View {
     @State private var newName = ""
     /// The one group that is open; the others are folded to a heading. Nil until you open one.
     @State private var openKind: String?
+    /// Rows (names) or cards (pictures).
+    @AppStorage("myComponentsAsList") private var asList = true
     @State private var renaming: SavedComponent?
     @State private var renameText = ""
 
@@ -46,19 +48,7 @@ struct MyComponentsView: View {
                         FoldHeader(title: group.kind, count: group.items.count, isOpen: isOpen) {
                             withAnimation(.easeInOut(duration: 0.15)) { openKind = isOpen ? "" : group.kind }
                         }
-                        if isOpen {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {
-                            ForEach(group.items) { component in
-                                SavedComponentCard(component: component, store: store, theme: model.theme) { model.insert(component) }
-                                    .disabled(!skin.isEditable)
-                                    .contextMenu {
-                                        Button("Rename…") { renaming = component; renameText = component.name }
-                                        Divider()
-                                        Button("Delete", role: .destructive) { store.delete(component) }
-                                    }
-                            }
-                        }
-                        }
+                        if isOpen { groupBody(group.items) }
                     }
                 }
             }
@@ -86,9 +76,45 @@ struct MyComponentsView: View {
         }
     }
 
+    @ViewBuilder
+    private func groupBody(_ items: [SavedComponent]) -> some View {
+        if asList {
+            VStack(spacing: 4) {
+                ForEach(items) { component in
+                    SavedComponentRow(component: component, store: store, theme: model.theme) { model.insert(component) }
+                        .disabled(!skin.isEditable)
+                        .contextMenu { menu(for: component) }
+                }
+            }
+        } else {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {
+                ForEach(items) { component in
+                    SavedComponentCard(component: component, store: store, theme: model.theme) { model.insert(component) }
+                        .disabled(!skin.isEditable)
+                        .contextMenu { menu(for: component) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func menu(for component: SavedComponent) -> some View {
+        Button("Rename…") { renaming = component; renameText = component.name }
+        Divider()
+        Button("Delete", role: .destructive) { store.delete(component) }
+    }
+
     private var saveBox: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("My Components").font(.headline)
+            HStack {
+                Text("My Components").font(.headline)
+                Spacer()
+                Picker("Show as", selection: $asList) {
+                    Image(systemName: "list.bullet").tag(true).help("A list of names")
+                    Image(systemName: "square.grid.2x2").tag(false).help("Cards with pictures")
+                }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+            }
             Button {
                 newName = skin.selectedNodes.count == 1 ? (skin.selectedNodes.first?.name ?? "") : ""
                 naming = true
