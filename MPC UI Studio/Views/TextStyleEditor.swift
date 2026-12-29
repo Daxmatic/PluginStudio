@@ -141,7 +141,7 @@ struct TextStyleEditor: View {
     }
 
     var body: some View {
-        let background = RGBA.fromARGB(skin.currentTab?.backgroundColour) ?? model.theme.page
+        let background = model.colour(behind: node, in: skin)        // the card under the text, not just the page
         let colourHex = style["colour"]?.stringValue ?? "ffffffff"
 
         VStack(alignment: .leading, spacing: 14) {

@@ -383,7 +383,9 @@ final class AppModel {
     /// Generate a library component on a background task, write its artwork next
     /// to the skin, and insert (or swap) it in the current tab.
     /// `fitting` scales the result (artwork included) to fit that rectangle, centred on it.
-    func insert(_ item: LibraryItem, options: LibraryOptions, replacing nodeID: String? = nil, fitting target: CGRect? = nil, within container: CGRect? = nil) {
+    /// `replacing` are the entries a swap takes away, picked when the swap started; if the page changed while the
+    /// new one was being made, nothing is replaced and the user is asked to swap again.
+    func insert(_ item: LibraryItem, options: LibraryOptions, replacing old: [SceneNode] = [], fitting target: CGRect? = nil, within container: CGRect? = nil) {
         guard let skin, skin.isEditable else { return }
         let theme = self.theme
         var resolved = options
@@ -397,8 +399,11 @@ final class AppModel {
             do {
                 try AssetWriter.write(component.assets, into: folder)
                 images.invalidate()
-                skin.addComponent(component, replacing: nodeID)
-                statusMessage = "Added \(item.title)"
+                guard skin.addComponent(component, replacingEntries: old) else {
+                    lastError = "The page changed while “\(item.title)” was being made, so nothing was swapped. Swap again."
+                    return
+                }
+                statusMessage = old.isEmpty ? "Added \(item.title)" : "Swapped in \(item.title)"
             } catch {
                 lastError = "Could not write artwork: \(error.localizedDescription)"
             }
@@ -536,7 +541,7 @@ final class AppModel {
         do {
             try AssetWriter.write(scaled.assets, into: skin.folder)
             images.invalidate()
-            skin.addComponent(scaled, replacing: node.id)
+            skin.addComponent(scaled, replacingEntries: [node])     // only this widget; its companions stay
             statusMessage = "Scaled “\(node.name)” to \(Int(scaled.bounds.width)) × \(Int(scaled.bounds.height))"
         } catch {
             lastError = "Could not write artwork: \(error.localizedDescription)"
@@ -558,11 +563,18 @@ final class AppModel {
         return (resized, recoloured)
     }
 
+    /// The colour a label is read against: the card, picture or segment painted under it, else the page.
+    func colour(behind label: SceneNode, in skin: SkinDocument) -> RGBA {
+        let page = RGBA.fromARGB(skin.currentTab?.backgroundColour) ?? theme.page
+        return LabelBackdrop.colour(behind: label, in: skin.currentTab?.nodes ?? [], page: page) { path in
+            skin.imageURL(path).flatMap(images.image(at:))
+        }
+    }
+
     /// The edits of `fixStageReadability` on the skin's current tab, without opening an undo step
     /// (the caller does), so Fix all can run it on every tab as one step.
     func applyStageFix(to skin: SkinDocument) -> (resized: Int, recoloured: Int) {
         guard let tab = skin.currentTab else { return (0, 0) }
-        let page = RGBA.fromARGB(tab.backgroundColour) ?? theme.page
         var resized = 0, recoloured = 0
         var seen = Set<String>()
         for node in tab.nodes where node.type == "Label" && !node.isContainer {
@@ -577,9 +589,11 @@ final class AppModel {
                 }
                 resized += 1
             }
+            // The colour the text is read against: the card or segment under it, or the page where there is none.
             if let current = RGBA.fromARGB(style?["colour"]?.stringValue), current.a > 0.01,
-               RGBA.contrast(current.over(page), page) < stage.minContrast,
-               let better = theme.bestReadable(near: current, on: page, required: stage.minContrast) {
+               case let behind = colour(behind: node, in: skin),
+               RGBA.contrast(current.over(behind), behind) < stage.minContrast,
+               let better = theme.bestReadable(near: current, on: behind, required: stage.minContrast) {
                 skin.setData(at: [.key("textStyle"), .key("colour")], .string(better.colour.argbString), on: node)
                 recoloured += 1
             }
@@ -712,12 +726,16 @@ final class AppModel {
         let targets = skin.componentTops(of: nodes).filter { !$0.isImported }
         guard !targets.isEmpty else { return (0, 0) }
         let mark = skin.undoMark
+        // Each swap takes away its component plus whatever else was selected inside it; the selection changes
+        // with every swap, so the original picks are found again before each one.
+        let picked = skin.selectedNodes.compactMap { skin.topLevelNode(of: $0) }.map { Fingerprint($0) }
         var pending = targets.map { Fingerprint($0) }
         var made: [Fingerprint] = []
         var failed = 0
         for fingerprint in pending {
             guard let node = fingerprint.locate(in: skin) else { failed += 1; continue }
             lastError = nil
+            skin.selection = Set(picked.compactMap { $0.locate(in: skin)?.id })
             swapOne(node)
             if lastError != nil { failed += 1; continue }
             // The inserted entries are selected; the first of them is the component itself.
@@ -783,7 +801,8 @@ final class AppModel {
     /// pointing the component's first parameter at the same parameter as the old widget.
     func swap(_ node: SceneNode, with component: SavedComponent, matchSize: Bool = true) {
         guard let skin, skin.isEditable else { return }
-        let area = skin.groupRect(of: node)          // the whole component being replaced, not just one entry
+        let old = skin.entriesReplaced(bySwapping: node)          // the whole component, and whatever else is selected in it
+        let area = old.reduce(old.first?.rect ?? node.rect) { $0.union($1.rect) }
         let origin = CGPoint(x: area.midX - component.size.width / 2, y: area.midY - component.size.height / 2)
         do {
             // Every parameter the old widget was wired to carries over, the main one (Data) first.
@@ -791,7 +810,7 @@ final class AppModel {
             if matchSize { generated = ComponentScaling.fitted(generated, into: area, within: skin.currentTab?.row(containing: area)) }
             try AssetWriter.write(generated.assets, into: skin.folder)
             images.invalidate()
-            skin.addComponent(generated, replacing: node.id)
+            skin.addComponent(generated, replacingEntries: old)
             statusMessage = "Swapped in \(component.name)"
         } catch {
             lastError = error.localizedDescription
@@ -799,8 +818,9 @@ final class AppModel {
     }
 
     /// What a library item needs to replace `node`: its options (parameter, names, centred origin) and the area it fills.
-    private func swapPlan(for node: SceneNode, with item: LibraryItem, skin: SkinDocument) -> (options: LibraryOptions, area: CGRect) {
-        let area = skin.groupRect(of: node)
+    private func swapPlan(for node: SceneNode, with item: LibraryItem, skin: SkinDocument) -> (options: LibraryOptions, area: CGRect, old: [SceneNode]) {
+        let old = skin.entriesReplaced(bySwapping: node)
+        let area = old.reduce(old.first?.rect ?? node.rect) { $0.union($1.rect) }
         var options = LibraryOptions()
         options.parameter = node.handle.flatMap(ParameterTable.parameterIndex(of:))
         if let parameter = options.parameter, let p = skin.params.parameter(at: parameter), p.isChoice {
@@ -811,14 +831,14 @@ final class AppModel {
         let probe = item.make(theme, { var o = options; o.frames = 2; return o }())
         let size = probe?.bounds.size ?? node.rect.size
         options.origin = CGPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2)
-        return (options, area)
+        return (options, area, old)
     }
 
     /// Replace a node with another library item, keeping its centre and parameter.
     func swap(_ node: SceneNode, with item: LibraryItem, matchSize: Bool = true) {
         guard let skin else { return }
         let plan = swapPlan(for: node, with: item, skin: skin)
-        insert(item, options: plan.options, replacing: node.id, fitting: matchSize ? plan.area : nil,
+        insert(item, options: plan.options, replacing: plan.old, fitting: matchSize ? plan.area : nil,
                within: skin.currentTab?.row(containing: plan.area))
     }
 
@@ -831,7 +851,7 @@ final class AppModel {
         do {
             try AssetWriter.write(made.assets, into: skin.folder)
             images.invalidate()
-            skin.addComponent(made, replacing: node.id)
+            skin.addComponent(made, replacingEntries: plan.old)
         } catch {
             lastError = "Could not write artwork: \(error.localizedDescription)"
         }

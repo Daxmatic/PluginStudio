@@ -42,6 +42,50 @@ struct StageAndRestyleTests {
         #expect(SkinLinter.lint(tab: tab, folder: skin.folder, stage: relaxed).isEmpty)
     }
 
+    @Test func textOnALightCardIsJudgedAgainstTheCardNotTheDarkPage() throws {
+        // A dark page with two light cards: one filled with a colour, one a picture. White text sits on both.
+        let skin = SkinDocument.blank(in: temp("card"), background: "ff000000")
+        let picture = try #require(AssetRenderer.render(width: 200, height: 80) { ctx in
+            ctx.setFillColor(RGBA(0xE8E8E8).cgColor); ctx.fill(CGRect(x: 0, y: 0, width: 200, height: 80))
+        })
+        try AssetWriter.write(["studio/card.png": try #require(AssetRenderer.png(picture))], into: skin.folder)
+        func card(_ data: [(String, JSON)], at x: CGFloat) -> JSON {
+            EntryBuilder.entry(name: "Card", type: "Image", data: .object(JSONObject(pairs: data)),
+                               rect: CGRect(x: x, y: 60, width: 300, height: 160), parameter: nil, focusable: false)
+        }
+        skin.addComponent(GeneratedComponent(entries: [
+            card([("colour", .string("ffeeeeee"))], at: 80),
+            card([("image", .string("studio/card.png"))], at: 400)
+        ]))
+        for x in [100.0, 420.0] {
+            var options = LibraryOptions(); options.origin = CGPoint(x: x, y: 100)
+            skin.addComponent(try make("label-name", options))
+        }
+        for label in skin.currentTab?.nodes.filter({ $0.type == "Label" }) ?? [] {
+            skin.setData(at: [.key("textStyle"), .key("colour")], .string("ffffffff"), on: label)
+        }
+        let model = AppModel()
+        model.theme = .glowOnNight
+        model.setPreviewSkin(skin, folder: skin.folder)
+
+        // Against the black page white text would pass; against the cards it can't be read, and the check says so.
+        let tab = try #require(skin.currentTab)
+        let flagged = SkinLinter.lint(tab: tab, folder: skin.folder, stage: .standard).filter { $0.message.contains("contrast") }
+        #expect(flagged.count == 2)
+        for label in tab.nodes.filter({ $0.type == "Label" }) {
+            #expect(model.colour(behind: label, in: skin).luminance > 0.7)
+        }
+
+        // The fix makes the text dark, not lighter.
+        #expect(model.fixStageReadability().recoloured == 2)
+        for label in skin.currentTab?.nodes.filter({ $0.type == "Label" }) ?? [] {
+            let colour = try #require(RGBA.fromARGB(label.data["textStyle"]?["colour"]?.stringValue))
+            #expect(colour.luminance < 0.2)
+        }
+        let after = SkinLinter.lint(tab: try #require(skin.currentTab), folder: skin.folder, stage: .standard)
+        #expect(!after.contains { $0.message.contains("contrast") })
+    }
+
     @Test func fixingBringsTextUpToTheMinimumsAsOneUndoStep() throws {
         // 20 px is below every stage minimum the app allows (the SDK's 22 is the lowest). The model uses the
         // stage limits saved in this Mac's preferences, which the user may have changed, so expect those.

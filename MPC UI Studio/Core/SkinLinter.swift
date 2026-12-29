@@ -47,6 +47,7 @@ enum SkinLinter {
         let page = argb(tab.backgroundColour)
         let desktop = file.isDesktop
         let area = tab.canvas
+        let pictures = LabelBackdrop.Loader(folder: folder)
 
         for node in leaves {
             let r = node.rect
@@ -83,13 +84,15 @@ enum SkinLinter {
             }
 
             if node.type == "Label", let page, let text = argb(node.data["textStyle"]?["colour"]?.stringValue), text.a > 0.01 {
-                let ratio = RGBA.contrast(text, page)
+                // Judged against what is painted under the label (a card, a segment), not the bare page.
+                let behind = LabelBackdrop.colour(behind: node, in: tab.nodes, page: page, image: pictures.image)
+                let ratio = RGBA.contrast(text.over(behind), behind)
                 // Desktop text only needs the standard 4.5:1; the touch screen is read on stage.
                 let required = desktop ? 4.5 : max(4.5, stage.minContrast)
                 if ratio < required {
                     issues.append(LintIssue(
                         severity: .warning,
-                        message: String(format: "“%@” has %.1f:1 contrast against the page; %@ needs %.1f:1.", node.name, ratio,
+                        message: String(format: "“%@” has %.1f:1 contrast against what is behind it; %@ needs %.1f:1.", node.name, ratio,
                                         desktop ? "text" : "stage text", required),
                         fix: "Use a lighter or darker text colour.", nodeID: node.id))
                 }

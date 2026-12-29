@@ -63,15 +63,26 @@ enum AssetWriter {
 extension SkinDocument {
 
     /// Insert a generated component into the current tab, or replace an existing
-    /// top-level entry (keeping its paint-order slot).
+    /// top-level entry and its companions (keeping its paint-order slot).
     func addComponent(_ component: GeneratedComponent, replacing nodeID: String? = nil) {
-        guard let tab = currentTab, isEditable else { return }
+        let old = nodeID.flatMap { node(id: $0) }.flatMap { $0.depth == 0 ? [$0] + companions(of: $0) : nil } ?? []
+        addComponent(component, replacingEntries: old)
+    }
+
+    /// Remove exactly the top-level entries `old`, then insert the component where the first of them was, as one
+    /// undo step. Returns false, changing nothing, when any of them is no longer where it was (the page changed
+    /// since they were picked), so a late swap can never take away the wrong entries.
+    @discardableResult
+    func addComponent(_ component: GeneratedComponent, replacingEntries old: [SceneNode]) -> Bool {
+        guard let tab = currentTab, isEditable else { return false }
         let listPath = tab.rootPath + [.key("componentsData")]
-        // Replacing a component removes all of its entries, and the new ones go where the first one was.
-        let replacedIndices: [Int] = {
-            guard let nodeID, let node = node(id: nodeID), node.depth == 0 else { return [] }
-            return ([node] + companions(of: node)).compactMap { if case .index(let i)? = $0.path.last { i } else { nil } }
-        }()
+        var replacedIndices: [Int] = []
+        for entry in old {
+            guard entry.depth == 0, let now = node(id: entry.id), now.path == entry.path, now.type == entry.type,
+                  now.rect == entry.rect, case .index(let i)? = now.path.last else { return false }
+            replacedIndices.append(i)
+        }
+        replacedIndices = Array(Set(replacedIndices))
         var inserted: [Int] = []
 
         edit { tree in
@@ -115,6 +126,7 @@ extension SkinDocument {
             }
         }
         selection = Set(inserted.map { "t\(tab.index)/\($0)" })
+        return true
     }
 
     /// Overwrite existing entries in place (same count, same order) as one undo step.

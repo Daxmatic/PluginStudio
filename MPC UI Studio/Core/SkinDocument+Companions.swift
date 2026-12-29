@@ -60,9 +60,18 @@ extension SkinDocument {
         return result
     }
 
-    /// The rectangle of the node together with its companions.
-    func groupRect(of node: SceneNode) -> CGRect {
-        companions(of: node).reduce(node.rect) { $0.union($1.rect) }
+    /// What swapping `node` takes away: its component (the top-level entry and its companions) plus every other
+    /// selected top-level entry lying inside that component. What is selected on the canvas is what goes, so
+    /// a part the grouping missed can be added to the selection by hand and is removed with the rest.
+    func entriesReplaced(bySwapping node: SceneNode) -> [SceneNode] {
+        guard let top = topLevelNode(of: node), let tab = currentTab else { return [] }
+        let group = [top] + companions(of: top)
+        let ids = Set(group.map(\.id))
+        let chosen = Set(selectedNodes.compactMap { topLevelNode(of: $0)?.id })
+        guard !ids.isDisjoint(with: chosen) else { return group }
+        let area = group.reduce(top.rect) { $0.union($1.rect) }.insetBy(dx: -2, dy: -2)
+        let extras = tab.nodes.filter { $0.depth == 0 && !ids.contains($0.id) && chosen.contains($0.id) && area.contains($0.rect) }
+        return group + extras
     }
 
     /// `selection` after the user clicked in the layers list. A first click takes the whole component;

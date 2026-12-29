@@ -413,6 +413,47 @@ struct StepperComponentTests {
         #expect(left.contains("Drive") && left.contains("Drive name"))
     }
 
+    @Test func aSwapTakesAwayWhatIsSelectedInsideTheComponent() throws {
+        // A knob with a caption on another parameter lying on it (the grouping can't tell it belongs), and a
+        // second caption that isn't selected. The selected one goes with the swap; the other stays.
+        let empty = JSON.object(JSONObject(pairs: []))
+        let doc = SkinDocument.blank(in: temp("swapselected"))
+        doc.addComponent(GeneratedComponent(entries: [
+            EntryBuilder.entry(name: "Drive", type: "tape knobUni", data: empty, rect: CGRect(x: 23, y: 45, width: 278, height: 107), parameter: 3),
+            EntryBuilder.entry(name: "Stray caption", type: "Label", data: empty, rect: CGRect(x: 40, y: 60, width: 100, height: 30), parameter: 9),
+            EntryBuilder.entry(name: "Kept caption", type: "Label", data: empty, rect: CGRect(x: 160, y: 60, width: 100, height: 30), parameter: 9)
+        ]))
+        let tops = try #require(doc.currentTab?.nodes.filter { $0.depth == 0 })
+        let knob = try #require(tops.first { $0.name == "Drive" })
+        let stray = try #require(tops.first { $0.name == "Stray caption" })
+        doc.selection = []
+        #expect(doc.entriesReplaced(bySwapping: knob).map(\.name) == ["Drive"])       // nothing selected: the component only
+        doc.selection = [knob.id, stray.id]
+        #expect(doc.entriesReplaced(bySwapping: knob).map(\.name) == ["Drive", "Stray caption"])
+
+        let model = AppModel(components: ComponentStore(root: temp("swapselected-store")))
+        model.setPreviewSkin(doc, folder: doc.folder)
+        let arc = try #require(ComponentLibrary.items.first { $0.id == "knob-arc" })
+        model.swapNow(knob, with: arc)
+        let names = doc.currentTab?.nodes.filter { $0.depth == 0 }.map(\.name) ?? []
+        #expect(!names.contains("Drive") && !names.contains("Stray caption") && names.contains("Kept caption"))
+    }
+
+    @Test func aLateSwapReplacesNothingWhenThePageChanged() throws {
+        let empty = JSON.object(JSONObject(pairs: []))
+        let doc = SkinDocument.blank(in: temp("lateswap"))
+        doc.addComponent(GeneratedComponent(entries: [
+            EntryBuilder.entry(name: "A", type: "tape knobUni", data: empty, rect: CGRect(x: 23, y: 45, width: 278, height: 107), parameter: 1),
+            EntryBuilder.entry(name: "B", type: "tape knobUni", data: empty, rect: CGRect(x: 343, y: 45, width: 278, height: 107), parameter: 2)
+        ]))
+        let a = try #require(doc.currentTab?.nodes.first { $0.name == "A" })
+        let old = doc.entriesReplaced(bySwapping: a)
+        doc.delete(ids: [a.id])                       // B now sits where A was in the list
+        let lamp = try #require(ComponentLibrary.items.first { $0.id == "toggle-lamp" }?.make(Theme.all[0], LibraryOptions()))
+        #expect(doc.addComponent(lamp, replacingEntries: old) == false)
+        #expect(doc.currentTab?.nodes.filter { $0.depth == 0 }.map(\.name) == ["B"])
+    }
+
     @Test func deletingAPartInsideAComponentRemovesTheWholeComponent() throws {
         let made = try stepper()
         let doc = SkinDocument.blank(in: temp("partdelete"))
