@@ -339,12 +339,17 @@ nonisolated enum SSHDeploy {
 
     /// Arguments for `/bin/sh`: pack the folder with tar, send it through ssh and unpack it there.
     /// Every value is passed as its own argument, never pasted into the script, so names with spaces are safe.
+    /// The Finder's `.DS_Store` files and the `._*` AppleDouble files (resource forks, which drives formatted for
+    /// Windows keep as real files) are left out, and any an earlier install left in the plugin's folder are removed.
     static func arguments(parent: String, name: String, login: String, folder: String) -> [String] {
         let script = """
         set -o pipefail
-        tar -C "$1" -cf - "$2" | ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -- "$3" "$4"
+        tar -C "$1" --exclude '.DS_Store' --exclude '._*' -cf - "$2" \
+          | ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -- "$3" "$4"
         """
-        let remote = "mkdir -p \(shellQuote(folder)) && tar -C \(shellQuote(folder)) -xf -"
+        let installed = shellQuote(folder.hasSuffix("/") ? folder + name : folder + "/" + name)
+        let remote = "mkdir -p \(shellQuote(folder)) && tar -C \(shellQuote(folder)) -xf - && "
+            + #"find \#(installed) \( -name .DS_Store -o -name '._*' \) -exec rm -f {} \;"#
         return ["-c", script, "sh", parent, name, login, remote]
     }
 }

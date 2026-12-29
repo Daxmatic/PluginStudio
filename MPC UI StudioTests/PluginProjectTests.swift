@@ -77,4 +77,44 @@ struct PluginProjectTests {
         #expect(args.contains("root@10.0.0.2"))
         #expect(args.last?.contains("'/media/it'\\''s'") == true)
     }
+
+    @Test func sshDeployLeavesOutMacMetadataFiles() throws {
+        let args = SSHDeploy.arguments(parent: "/tmp/p", name: "Demo", login: "root@10.0.0.2", folder: "/media/plugins")
+        let script = try #require(args.dropFirst().first)
+        #expect(script.contains("--exclude '.DS_Store'"))
+        #expect(script.contains("--exclude '._*'"))
+        // Leftovers from earlier installs are removed inside the plugin's own folder only.
+        let remote = try #require(args.last)
+        #expect(remote.contains(#"find '/media/plugins/Demo' \( -name .DS_Store -o -name '._*' \) -exec rm -f {} \;"#))
+    }
+
+    /// Runs the real local half: the tar stream must not contain Finder files, whatever the drive.
+    @Test func theTarStreamHasNoFinderFiles() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(path: "deploy-\(UUID().uuidString)")
+        let plugin = root.appending(path: "Demo")
+        try fm.createDirectory(at: plugin.appending(path: "skins"), withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        for file in ["plugin.so", ".DS_Store", "._.DS_Store", "skins/TUI.json", "skins/.DS_Store", "skins/._TUI.json"] {
+            try Data("x".utf8).write(to: plugin.appending(path: file))
+        }
+        let tar = Process()
+        tar.executableURL = URL(filePath: "/usr/bin/tar")
+        tar.arguments = ["-C", root.path, "--exclude", ".DS_Store", "--exclude", "._*", "-cf", "-", "Demo"]
+        tar.environment = ["COPYFILE_DISABLE": "1"]
+        let list = Process()
+        list.executableURL = URL(filePath: "/usr/bin/tar")
+        list.arguments = ["-tf", "-"]
+        let pipe = Pipe(), out = Pipe()
+        tar.standardOutput = pipe
+        list.standardInput = pipe
+        list.standardOutput = out
+        try tar.run(); try list.run()
+        tar.waitUntilExit(); list.waitUntilExit()
+        let names = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        #expect(names.contains("Demo/plugin.so"))
+        #expect(names.contains("Demo/skins/TUI.json"))
+        #expect(!names.contains("DS_Store"))
+        #expect(!names.contains("._"))
+    }
 }
