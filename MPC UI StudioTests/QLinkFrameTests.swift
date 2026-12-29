@@ -49,4 +49,22 @@ struct QLinkFrameTests {
         let kept = QLinks.areasMatchingLayout(tab, rows: true, keeping: edited)
         #expect(kept.allSatisfy { $0.width == 900 && $0.minX == 13 })
     }
+
+    @Test func rebuildingEveryPageIsOneUndoStepAndLeavesThePageOnScreen() throws {
+        let skin = try SkinDocument.open(try TestSkins.makeProject())
+        let model = AppModel()
+        model.setPreviewSkin(skin, folder: skin.folder)
+        let page = skin.currentTabIndex
+        let before = skin.tabs.map(\.qlinkBounds)
+        let rebuilt = model.rebuildQLinkAreasOnAllPages()
+        #expect(skin.currentTabIndex == page)
+        // Each rebuilt page has equal frames.
+        for tab in skin.tabs where !tab.qlinkBounds.isEmpty {
+            #expect(Set(tab.qlinkBounds.map(\.size.width)).count == 1)
+        }
+        if rebuilt > 0 {
+            skin.undo()
+            #expect(skin.tabs.map(\.qlinkBounds) == before)
+        }
+    }
 }

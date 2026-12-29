@@ -31,7 +31,8 @@ struct CanvasView: View {
     private enum DragMode {
         case move(applied: CGSize)
         case resize(CanvasRenderer.Handle, original: CGRect, id: String)
-        case frameMove(index: Int, original: CGRect, all: [CGRect])
+        case frameMove(moving: Set<Int>, all: [CGRect])
+        case frameMarquee(start: CGPoint, base: Set<Int>)
         case frameResize(CanvasRenderer.Handle, index: Int, original: CGRect, all: [CGRect])
         case marquee(start: CGPoint, base: Set<String>)
         case none
@@ -168,10 +169,20 @@ struct CanvasView: View {
                                       width: abs(delta.width), height: abs(delta.height))
                     marquee = band
                     skin.selection = base.union(nodesInBand(band))
-                case .frameMove(let index, let original, let all):
-                    writeFrame(index, original.offsetBy(dx: delta.width, dy: delta.height), of: all, delta: delta)
+                case .frameMove(let moving, let all):
+                    var frames = all
+                    for i in moving where frames.indices.contains(i) { frames[i] = all[i].offsetBy(dx: delta.width, dy: delta.height) }
+                    writeFrames(frames, delta: delta)
+                case .frameMarquee(let origin, let base):
+                    let band = CGRect(x: min(origin.x, origin.x + delta.width), y: min(origin.y, origin.y + delta.height),
+                                      width: abs(delta.width), height: abs(delta.height))
+                    marquee = band
+                    let frames = skin.currentTab?.qlinkBounds ?? []
+                    skin.frameSelection = base.union(frames.indices.filter { frames[$0].intersects(band) })
                 case .frameResize(let handle, let index, let original, let all):
-                    writeFrame(index, handle.resized(original, by: delta, minimum: 20), of: all, delta: delta)
+                    var frames = all
+                    frames[index] = handle.resized(original, by: delta, minimum: 20)
+                    writeFrames(frames, delta: delta)
                 default: break
                 }
             }
@@ -189,27 +200,36 @@ struct CanvasView: View {
             }
     }
 
-    /// Write one frame while it is dragged. Everything dragged since the mouse went down is one undo step.
-    private func writeFrame(_ index: Int, _ rect: CGRect, of all: [CGRect], delta: CGSize) {
-        guard let tab = skin.currentTab, all.indices.contains(index), delta != .zero || frameChanged else { return }
+    /// Write the frames while they are dragged. Everything dragged since the mouse went down is one undo step.
+    private func writeFrames(_ frames: [CGRect], delta: CGSize) {
+        guard let tab = skin.currentTab, delta != .zero || frameChanged else { return }
         if !frameChanged { frameUndoMark = skin.undoMark; frameChanged = true }
         skin.beginGesture()
-        var frames = all
-        frames[index] = rect
         skin.setQLinkFrames(frames, for: tab)
     }
 
-    /// Mouse down in frame mode: a handle of the selected frame, else the smallest frame under the point.
+    /// Mouse down in frame mode: a handle of the only selected frame; else the frame under the point (Shift or ⌘ adds
+    /// it to the selection, and dragging moves every selected frame); on empty canvas a rubber band selects frames.
     private func beginFrame(at point: CGPoint) {
         let frames = skin.currentTab?.qlinkBounds ?? []
-        if let i = skin.frameSelection, frames.indices.contains(i),
+        let extend = NSEvent.modifierFlags.contains(.shift) || NSEvent.modifierFlags.contains(.command)
+        if skin.frameSelection.count == 1, let i = skin.frameSelection.first, frames.indices.contains(i),
            let handle = CanvasRenderer.handle(at: point, in: frames[i], zoom: zoom) {
             dragMode = .frameResize(handle, index: i, original: frames[i], all: frames)
             return
         }
         let hit = frames.indices.filter { frames[$0].contains(point) }.min { frames[$0].width * frames[$0].height < frames[$1].width * frames[$1].height }
-        skin.frameSelection = hit
-        dragMode = hit.map { .frameMove(index: $0, original: frames[$0], all: frames) } ?? DragMode.none
+        if let hit, !NSEvent.modifierFlags.contains(.option) {
+            if extend {
+                if skin.frameSelection.contains(hit) { skin.frameSelection.remove(hit) } else { skin.frameSelection.insert(hit) }
+            } else if !skin.frameSelection.contains(hit) {
+                skin.frameSelection = [hit]
+            }
+            dragMode = .frameMove(moving: skin.frameSelection, all: frames)
+        } else {
+            if !extend { skin.frameSelection = [] }
+            dragMode = .frameMarquee(start: point, base: extend ? skin.frameSelection : [])
+        }
     }
 
     private func begin(at point: CGPoint) {
@@ -283,9 +303,9 @@ struct CanvasView: View {
         case .downArrow: d.height = step
         default: return .ignored
         }
-        guard let tab = skin.currentTab, let i = skin.frameSelection, tab.qlinkBounds.indices.contains(i) else { return .handled }
+        guard let tab = skin.currentTab, !skin.frameSelection.isEmpty else { return .handled }
         var frames = tab.qlinkBounds
-        frames[i] = frames[i].offsetBy(dx: d.width, dy: d.height)
+        for i in skin.frameSelection where frames.indices.contains(i) { frames[i] = frames[i].offsetBy(dx: d.width, dy: d.height) }
         skin.setQLinkFrames(frames, for: tab)
         return .handled
     }

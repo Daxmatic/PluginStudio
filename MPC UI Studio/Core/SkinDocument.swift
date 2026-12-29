@@ -41,8 +41,8 @@ final class SkinDocument {
 
     var currentTabIndex = 0
     var selection: Set<String> = []
-    /// The Q-Link focus frame being edited on the canvas (index into the page's frames), while the Q-Links panel is open.
-    var frameSelection: Int?
+    /// The Q-Link focus frame being edited on the canvas (indexes into the page's frames), while the Q-Links panel is open.
+    var frameSelection: Set<Int> = []
     /// Layers switched off in the editor to see what lies beneath. Only the canvas is affected: the skin file is
     /// never changed, and a hidden layer is still built into the plugin.
     private(set) var hiddenIDs: Set<String> = []

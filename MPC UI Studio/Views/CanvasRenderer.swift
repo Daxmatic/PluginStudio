@@ -125,7 +125,7 @@ enum CanvasRenderer {
     private static func drawFrameEditor(_ c: Context, in ctx: inout GraphicsContext) {
         let line = 2 / c.zoom
         for (i, rect) in c.tab.qlinkBounds.enumerated() {
-            let selected = c.skin.frameSelection == i
+            let selected = c.skin.frameSelection.contains(i)
             let shape = Path(roundedRect: rect, cornerRadius: 6)
             ctx.fill(shape, with: .color(.yellow.opacity(selected ? 0.14 : 0.05)))
             ctx.stroke(shape, with: .color(.yellow.opacity(selected ? 1 : 0.7)),
@@ -134,7 +134,7 @@ enum CanvasRenderer {
             let chip = CGRect(x: rect.minX + 4 / c.zoom, y: rect.minY + 4 / c.zoom, width: 52 / c.zoom, height: 16 / c.zoom)
             ctx.fill(Path(roundedRect: chip, cornerRadius: 3 / c.zoom), with: .color(.yellow))
             ctx.draw(label, at: CGPoint(x: chip.midX, y: chip.midY))
-            if selected {
+            if selected, c.skin.frameSelection.count == 1 {
                 let s = handleSize(zoom: c.zoom)
                 for h in Handle.allCases {
                     let p = h.point(in: rect)
