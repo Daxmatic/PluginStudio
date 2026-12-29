@@ -83,7 +83,7 @@ nonisolated enum ContrastGrade {
 
 nonisolated struct PaletteColour: Identifiable, Hashable, Sendable {
     var id: String { name + colour.argbString }
-    let name: String
+    var name: String
     let colour: RGBA
 }
 
@@ -115,9 +115,9 @@ extension Theme {
 }
 
 nonisolated struct Theme: Identifiable, Hashable, Sendable {
-    let id: String
-    let name: String
-    let tagline: String
+    var id: String
+    var name: String
+    var tagline: String
     /// True for light controls on a dark page.
     let isDark: Bool
 
@@ -133,6 +133,8 @@ nonisolated struct Theme: Identifiable, Hashable, Sendable {
     var capEdge: RGBA
     var pointer: RGBA       // pointer line on a cap
     var shadow: RGBA
+    /// Multiplier on the width of every outline the renderer strokes (1 = as designed).
+    var outline: Double = 1
 
     func withAccent(_ colour: RGBA) -> Theme {
         var copy = self

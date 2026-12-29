@@ -28,6 +28,7 @@ struct ThemePicker: View {
                 .help("The colours new library widgets are drawn in")
             }
             ThemeSwatches(theme: model.theme)
+            ThemeEditor()
             Text("Accent").font(.caption).foregroundStyle(.secondary)
             FlowLayout(spacing: 8) {
                 ForEach(Theme.accentChoices, id: \.name) { choice in
@@ -48,9 +49,9 @@ struct ThemePicker: View {
     /// Picking a theme takes its own accent too; the accent dots change it afterwards.
     private var themeID: Binding<String> {
         Binding(
-            get: { model.theme.id },
+            get: { model.themeBase.id },
             set: { id in
-                if let theme = (Theme.all + Theme.sdkKits + styleThemes).first(where: { $0.id == id }) { model.theme = theme }
+                if let theme = (Theme.all + Theme.sdkKits + styleThemes).first(where: { $0.id == id }) { model.theme = theme; model.themeBase = theme }
             })
     }
 

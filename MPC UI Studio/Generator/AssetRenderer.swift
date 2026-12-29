@@ -178,7 +178,7 @@ nonisolated enum AssetRenderer {
             ctx.restoreGState()
 
             ctx.setStrokeColor(theme.capEdge.cgColor)
-            ctx.setLineWidth(max(1, s * 0.012))
+            ctx.setLineWidth(max(1, s * 0.012) * theme.outline)
             ctx.strokeEllipse(in: CGRect(x: c.x - radius, y: c.y - radius, width: radius * 2, height: radius * 2).insetBy(dx: 0.5, dy: 0.5))
 
             // Pointer.
@@ -246,7 +246,7 @@ nonisolated enum AssetRenderer {
             cap(radius: capR, pointerColour: theme.accent, pointerWidth: s * 0.05, inner: 0.55, reach: 0.93)
             // Knurling on the rim.
             ctx.setStrokeColor(theme.capEdge.withAlpha(0.35).cgColor)
-            ctx.setLineWidth(max(1, s * 0.008))
+            ctx.setLineWidth(max(1, s * 0.008) * theme.outline)
             for i in 0..<48 {
                 let a = rad(Double(i) * 7.5)
                 ctx.move(to: CGPoint(x: c.x + cos(a) * capR * 0.94, y: c.y + sin(a) * capR * 0.94))
@@ -279,7 +279,7 @@ nonisolated enum AssetRenderer {
             ctx.restoreGState()
             ctx.addPath(uniformRounded(rect, r))
             ctx.setStrokeColor(theme.capEdge.cgColor)
-            ctx.setLineWidth(1)
+            ctx.setLineWidth(1 * theme.outline)
             ctx.strokePath()
 
             // Index line across the centre, grip lines either side.
@@ -287,14 +287,14 @@ nonisolated enum AssetRenderer {
             if vertical {
                 ctx.setStrokeColor(theme.accent.cgColor); ctx.setLineWidth(3)
                 ctx.move(to: CGPoint(x: rect.minX + 8, y: rect.midY)); ctx.addLine(to: CGPoint(x: rect.maxX - 8, y: rect.midY)); ctx.strokePath()
-                ctx.setStrokeColor(theme.capEdge.withAlpha(0.35).cgColor); ctx.setLineWidth(1.5)
+                ctx.setStrokeColor(theme.capEdge.withAlpha(0.35).cgColor); ctx.setLineWidth(1.5 * theme.outline)
                 for dy in [-7.0, 7.0] {
                     ctx.move(to: CGPoint(x: rect.minX + 10, y: rect.midY + dy)); ctx.addLine(to: CGPoint(x: rect.maxX - 10, y: rect.midY + dy)); ctx.strokePath()
                 }
             } else {
                 ctx.setStrokeColor(theme.accent.cgColor); ctx.setLineWidth(3)
                 ctx.move(to: CGPoint(x: rect.midX, y: rect.minY + 8)); ctx.addLine(to: CGPoint(x: rect.midX, y: rect.maxY - 8)); ctx.strokePath()
-                ctx.setStrokeColor(theme.capEdge.withAlpha(0.35).cgColor); ctx.setLineWidth(1.5)
+                ctx.setStrokeColor(theme.capEdge.withAlpha(0.35).cgColor); ctx.setLineWidth(1.5 * theme.outline)
                 for dx in [-7.0, 7.0] {
                     ctx.move(to: CGPoint(x: rect.midX + dx, y: rect.minY + 10)); ctx.addLine(to: CGPoint(x: rect.midX + dx, y: rect.maxY - 10)); ctx.strokePath()
                 }
@@ -348,7 +348,7 @@ nonisolated enum AssetRenderer {
             ctx.fillPath()
             ctx.addPath(uniformRounded(rect, r))
             ctx.setStrokeColor((on ? theme.accent : theme.panelEdge).cgColor)
-            ctx.setLineWidth(2)
+            ctx.setLineWidth(2 * theme.outline)
             ctx.strokePath()
 
             // LED
@@ -390,7 +390,7 @@ nonisolated enum AssetRenderer {
             ctx.fillPath()
             ctx.addPath(path)
             ctx.setStrokeColor((on ? theme.accent : theme.panelEdge).cgColor)
-            ctx.setLineWidth(2)
+            ctx.setLineWidth(2 * theme.outline)
             ctx.strokePath()
             if on {
                 // Soft top highlight so the lit segment reads as pressed-in light.
@@ -427,7 +427,7 @@ nonisolated enum AssetRenderer {
             ctx.restoreGState()
             ctx.addPath(path)
             ctx.setStrokeColor(theme.panelEdge.cgColor)
-            ctx.setLineWidth(1.5)
+            ctx.setLineWidth(1.5 * theme.outline)
             ctx.strokePath()
             if let title, !title.isEmpty {
                 drawText(ctx, title.uppercased(), in: CGRect(x: rect.minX + 18, y: rect.maxY - 38, width: rect.width - 36, height: 28),
@@ -464,7 +464,7 @@ nonisolated extension AssetRenderer {
             ctx.fillPath()
             ctx.addPath(uniformRounded(rect, 14))
             ctx.setStrokeColor(theme.panelEdge.cgColor)
-            ctx.setLineWidth(2)
+            ctx.setLineWidth(2 * theme.outline)
             ctx.strokePath()
             // Chevron: tells the user the field opens a list.
             let c = CGPoint(x: rect.maxX - 22, y: rect.midY)
@@ -487,7 +487,7 @@ nonisolated extension AssetRenderer {
             ctx.fillPath()
             ctx.addPath(uniformRounded(rect, 14))
             ctx.setStrokeColor((on ? theme.accent : theme.panelEdge).cgColor)
-            ctx.setLineWidth(2)
+            ctx.setLineWidth(2 * theme.outline)
             ctx.strokePath()
             let colour = on ? readable(on: theme.accent, theme: theme) : theme.text
             let c = CGPoint(x: rect.midX, y: rect.midY)

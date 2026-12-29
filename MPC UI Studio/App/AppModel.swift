@@ -60,6 +60,8 @@ final class AppModel {
     private(set) var layout: LayoutDocument?
     var studioMode: StudioMode = .skin
     var theme: Theme = .glowOnNight
+    /// The theme picked in the Library, before any colour edits; edits are measured against it.
+    var themeBase: Theme = .glowOnNight
 
     /// Minimum text size and contrast for the MPC's touch screen, remembered between launches.
     var stage: StageReadability = .load() {
