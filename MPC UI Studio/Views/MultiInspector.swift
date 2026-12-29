@@ -15,6 +15,9 @@ struct MultiInspector: View {
     @State private var showSwapAll = false
     @State private var showSwapOne = false
     @State private var percent = 100.0
+    @State private var paging = false
+    @State private var rowsPerPage = 4
+    @State private var pageParameter = 0
     @State private var creating = false
     @State private var componentName = ""
 
@@ -32,6 +35,7 @@ struct MultiInspector: View {
                     }
             }
             createComponentButton
+            if components.count > 1 { pagedListButton(components) }
             if !components.isEmpty {
                 Button(action: fitToSlots) {
                     Label(components.count == 1 ? "Fit component to slot" : "Fit \(components.count) components to their slots",
@@ -95,6 +99,52 @@ struct MultiInspector: View {
                         Button("Create", action: create)
                             .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
                             .disabled(componentName.trimmingCharacters(in: .whitespaces).isEmpty)
+                    }
+                }
+                .padding(14)
+            }
+    }
+
+    private func pagedListButton(_ components: [SceneNode]) -> some View {
+        let choices = skin.params.parameters.filter { $0.isChoice || $0.kind == .bool }
+        return Button {
+            rowsPerPage = max(1, min(rowsPerPage, components.count - 1))
+            if !choices.contains(where: { $0.index == pageParameter }), let first = choices.first { pageParameter = first.index }
+            paging = true
+        } label: { Label("Make paged list…", systemImage: "list.number") }
+            .buttonStyle(.bordered)
+            .help("Spread these components over pages that share the same places, shown one page at a time by a choice parameter")
+            .popover(isPresented: $paging, arrowEdge: .leading) {
+                let pages = (components.count + rowsPerPage - 1) / max(rowsPerPage, 1)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Paged list").font(.headline)
+                    Text("The first rows keep their places. The next rows are moved onto the same places, and each page is shown only while the page parameter has its number. The plugin changes that parameter, for example with previous and next buttons.")
+                        .font(.caption).foregroundStyle(.secondary).frame(width: 300, alignment: .leading)
+                    if choices.isEmpty {
+                        Label("This plugin has no choice parameter to use as the page number.", systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(.orange)
+                    } else {
+                        Picker("Page parameter", selection: $pageParameter) {
+                            ForEach(choices) { Text("\($0.index) · \($0.name)").tag($0.index) }
+                        }
+                        Stepper("Rows per page: \(rowsPerPage)", value: $rowsPerPage, in: 1...max(1, components.count - 1))
+                        let have = skin.params.parameter(at: pageParameter)?.choices.count ?? 0
+                        Text("\(components.count) rows make \(pages) pages.")
+                            .font(.callout)
+                        if have > 0, have < pages {
+                            Label("The parameter only has \(have) values; the plugin needs \(pages).", systemImage: "exclamationmark.triangle")
+                                .font(.caption).foregroundStyle(.orange)
+                        }
+                    }
+                    HStack {
+                        Spacer()
+                        Button("Cancel", role: .cancel) { paging = false }
+                        Button("Make list") {
+                            paging = false
+                            model.makePagedList(of: components, rowsPerPage: rowsPerPage, pageParameter: pageParameter)
+                        }
+                        .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                        .disabled(choices.isEmpty)
                     }
                 }
                 .padding(14)

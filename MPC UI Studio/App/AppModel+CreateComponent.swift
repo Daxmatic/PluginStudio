@@ -112,3 +112,35 @@ extension AppModel {
         return 0
     }
 }
+
+// MARK: - Paged list
+
+extension AppModel {
+
+    /// Spread `components` over pages of `rowsPerPage` rows that share the same places: the first page keeps where
+    /// the first components are, and each later page is moved onto those same places. Every component is shown only
+    /// while `pageParameter` equals its page, so one choice parameter on the plugin side flips the whole list
+    /// (this is how the OB-Xd BROWSE list works; a prev/next button on that parameter steps through it).
+    /// Reading order is top to bottom, then left to right. One undo step. Returns the number of pages, or 0.
+    @discardableResult
+    func makePagedList(of components: [SceneNode], rowsPerPage: Int, pageParameter: Int) -> Int {
+        guard let skin, skin.isEditable, rowsPerPage >= 1, components.count > rowsPerPage else { return 0 }
+        let tops = skin.componentTops(of: components).filter { $0.boundsKind == "Absolute" }
+        let ordered = tops.sorted { ($0.rect.minY, $0.rect.minX) < ($1.rect.minY, $1.rect.minX) }
+        guard ordered.count > rowsPerPage else { return 0 }
+        let pages = (ordered.count + rowsPerPage - 1) / rowsPerPage
+        let available = skin.params.parameter(at: pageParameter)?.choices.count ?? 0
+        let count = max(pages, available, 2)
+
+        skin.beginGesture()
+        for (i, node) in ordered.enumerated() {
+            let page = i / rowsPerPage
+            let place = ordered[i % rowsPerPage].rect
+            if page > 0 { skin.setRect(id: node.id, to: CGRect(origin: place.origin, size: node.rect.size)) }
+            skin.showOnly(node, whenParameter: pageParameter, equals: page, of: count)
+        }
+        skin.endGesture()
+        statusMessage = "Paged list: \(ordered.count) rows on \(pages) pages of \(rowsPerPage), shown by Parameter \(pageParameter)"
+        return pages
+    }
+}

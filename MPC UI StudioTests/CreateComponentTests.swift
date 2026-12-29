@@ -126,3 +126,41 @@ struct DefinitionRenameTests {
         #expect(!skin.canNameDefinition("Pad", replacing: "other"))
     }
 }
+
+@MainActor
+struct PagedListTests {
+    @Test func laterPagesLandOnTheFirstPagesPlacesAndShowByPageNumber() throws {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "mpcstudio-paged-\(UUID().uuidString)")
+        let skin = SkinDocument.blank(in: folder)
+        let item = try #require(ComponentLibrary.items.first { $0.id == "knob-arc" })
+        for i in 0..<4 {
+            var options = LibraryOptions()
+            options.parameter = i + 1; options.frames = 2
+            options.origin = CGPoint(x: 50, y: 40 + CGFloat(i) * 120)
+            let made = try #require(item.make(.inkOnPaper, options))
+            try AssetWriter.write(made.assets, into: folder)
+            skin.addComponent(made)
+        }
+        let model = AppModel()
+        model.setPreviewSkin(skin, folder: folder)
+        let rows = try #require(skin.currentTab?.nodes.filter { $0.depth == 0 })
+        let ys = rows.map(\.rect.minY).sorted()
+
+        #expect(model.makePagedList(of: rows, rowsPerPage: 2, pageParameter: 9) == 2)
+        let after = try #require(skin.currentTab?.nodes.filter { $0.depth == 0 })
+        let byParam = Dictionary(uniqueKeysWithValues: after.compactMap { n in n.handle.map { ($0, n) } })
+        // Rows 1 and 3 share a place, rows 2 and 4 share the other.
+        #expect(byParam["Parameter 1"]?.rect.minY == ys[0] && byParam["Parameter 3"]?.rect.minY == ys[0])
+        #expect(byParam["Parameter 2"]?.rect.minY == ys[1] && byParam["Parameter 4"]?.rect.minY == ys[1])
+        let first = try #require(byParam["Parameter 1"])
+        let third = try #require(byParam["Parameter 3"])
+        #expect(skin.showOnlyCondition(of: first)?.choice == 0)
+        let later = try #require(skin.showOnlyCondition(of: third))
+        #expect(later.parameter == 9 && later.choice == 1 && later.count == 2)
+
+        // One undo step puts everything back.
+        skin.undo()
+        let undone = try #require(skin.currentTab?.nodes.filter { $0.depth == 0 }.map(\.rect.minY).sorted())
+        #expect(undone == ys)
+    }
+}
