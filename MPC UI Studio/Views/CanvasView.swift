@@ -91,7 +91,7 @@ struct CanvasView: View {
     /// Topmost control (knob, slider or button) under a point.
     private func playTarget(at point: CGPoint) -> SceneNode? {
         skin.currentTab?.nodes.last {
-            !$0.isContainer && ["Knob", "Slider", "Button"].contains($0.type) && $0.rect.contains(point)
+            !$0.isContainer && !skin.isHidden($0) && ["Knob", "Slider", "Button"].contains($0.type) && $0.rect.contains(point)
         }
     }
 

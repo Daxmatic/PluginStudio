@@ -181,6 +181,15 @@ struct LayersPanel: View {
                 }
                 .buttonStyle(.borderless)
                 .disabled(skin.selection.isEmpty || !skin.isEditable)
+                // Hiding only changes the canvas, so it also works on a generated, read-only skin.
+                Button { skin.toggleHidden(ids: skin.selection) } label: { Image(systemName: "eye.slash") }
+                    .buttonStyle(.borderless)
+                    .disabled(skin.selection.isEmpty)
+                    .help("Hide the selected layers on the canvas for now. The skin is not changed")
+                Button { skin.showAllLayers() } label: { Image(systemName: "eye") }
+                    .buttonStyle(.borderless)
+                    .disabled(skin.hiddenIDs.isEmpty)
+                    .help("Show every hidden layer again")
             }
             Picker("Sort layers", selection: $sort) {
                 ForEach(LayerSort.allCases) { Text($0.rawValue).tag($0) }
@@ -236,7 +245,16 @@ struct LayersPanel: View {
             if node.sharedDefinition != nil && node.depth > 0 {
                 Image(systemName: "link").font(.caption2).foregroundStyle(.orange).help("Part of a shared component: edits affect every use")
             }
+            let hidden = skin.isHidden(node)
+            Button { skin.toggleHidden(ids: [node.id]) } label: {
+                Image(systemName: hidden ? "eye.slash" : "eye").frame(width: 18)
+                    .foregroundStyle(hidden ? Color.orange : Color.secondary.opacity(0.6))
+            }
+            .buttonStyle(.borderless)
+            .help(hidden ? "Show this layer on the canvas" : "Hide this layer on the canvas for now")
+            .accessibilityLabel(hidden ? "Show layer" : "Hide layer")
         }
+        .opacity(skin.isHidden(node) ? 0.5 : 1)
     }
 }
 

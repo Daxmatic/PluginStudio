@@ -41,6 +41,9 @@ final class SkinDocument {
 
     var currentTabIndex = 0
     var selection: Set<String> = []
+    /// Layers switched off in the editor to see what lies beneath. Only the canvas is affected: the skin file is
+    /// never changed, and a hidden layer is still built into the plugin.
+    private(set) var hiddenIDs: Set<String> = []
     private(set) var isDirty = false
     private(set) var revision = 0
 
@@ -245,9 +248,25 @@ final class SkinDocument {
     /// Topmost editable node under a point (later entries paint on top).
     func hitTest(_ point: CGPoint) -> SceneNode? {
         guard let tab = currentTab else { return nil }
-        return tab.nodes.last(where: { $0.rect.contains(point) && !$0.isContainer })
-            ?? tab.nodes.last(where: { $0.rect.contains(point) })
+        let candidates = tab.nodes.filter { !isHidden($0) }
+        return candidates.last(where: { $0.rect.contains(point) && !$0.isContainer })
+            ?? candidates.last(where: { $0.rect.contains(point) })
     }
+
+    // MARK: Hiding layers in the editor
+
+    /// True for a hidden layer and for everything inside a hidden component.
+    func isHidden(_ node: SceneNode) -> Bool {
+        !hiddenIDs.isEmpty && hiddenIDs.contains { node.id == $0 || node.id.hasPrefix($0 + "/") }
+    }
+
+    /// Hide the given layers, or show them again when all of them are already hidden.
+    func toggleHidden(ids: Set<String>) {
+        guard !ids.isEmpty else { return }
+        if ids.isSubset(of: hiddenIDs) { hiddenIDs.subtract(ids) } else { hiddenIDs.formUnion(ids) }
+    }
+
+    func showAllLayers() { hiddenIDs.removeAll() }
 
     // MARK: Geometry edits
 

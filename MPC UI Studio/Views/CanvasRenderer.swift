@@ -44,7 +44,7 @@ enum CanvasRenderer {
             drawImage(image, in: area, fit: .stretch, ctx: &ctx)
         }
 
-        for node in c.tab.nodes where !node.isContainer && node.whenVisible != "WhenFocussed" {
+        for node in c.tab.nodes where !node.isContainer && node.whenVisible != "WhenFocussed" && !c.skin.isHidden(node) {
             draw(node, c, in: &ctx)
         }
 
