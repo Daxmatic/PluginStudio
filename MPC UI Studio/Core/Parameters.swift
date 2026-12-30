@@ -33,7 +33,7 @@ struct ParameterTable {
     /// File the data came from, if any.
     var source: URL?
 
-    var isEmpty: Bool { parameters.isEmpty }
+    nonisolated var isEmpty: Bool { parameters.isEmpty }
 
     func parameter(at index: Int) -> PluginParameter? {
         parameters.first(where: { $0.index == index })

@@ -106,7 +106,7 @@ final class PresetBank {
 
     // MARK: JSON
 
-    private static func entry(from json: JSON) -> PresetEntry? {
+    private nonisolated static func entry(from json: JSON) -> PresetEntry? {
         guard let object = json.objectValue else { return nil }
         let known: Set<String> = ["name", "group", "folder", "number", "base", "values"]
         return PresetEntry(
@@ -119,7 +119,7 @@ final class PresetBank {
             extra: object.members.filter { !known.contains($0.key) })
     }
 
-    private static func json(of entry: PresetEntry) -> JSON {
+    private nonisolated static func json(of entry: PresetEntry) -> JSON {
         var object = JSONObject()
         if !entry.group.isEmpty { object["group"] = .string(entry.group) }
         if !entry.folder.isEmpty { object["folder"] = .string(entry.folder) }

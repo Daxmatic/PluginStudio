@@ -22,7 +22,6 @@ struct MultiInspector: View {
     @State private var componentName = ""
 
     var body: some View {
-        let union = nodes.map(\.rect).reduce(nodes[0].rect) { $0.union($1) }
         let components = skin.componentTops(of: nodes)
         SectionBox(title(components)) {
             // A whole component (its parts selected together) gets the same actions as a single widget.

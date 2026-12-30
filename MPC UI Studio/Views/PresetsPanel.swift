@@ -36,7 +36,7 @@ struct PresetsPanel: View {
             .padding(14)
         }
         .task(id: project) {
-            bank = project.map(PresetBank.init(project:))
+            bank = project.map { PresetBank(project: $0) }
             selection = bank?.entries.first?.id
             toolOutput = nil
         }
