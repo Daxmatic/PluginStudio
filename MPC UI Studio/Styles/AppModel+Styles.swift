@@ -34,13 +34,25 @@ extension AppModel {
         for style in styles.styles { ensureStyleCombobox(style) }
     }
 
+    /// The Flat themes as styles (FlatStyles): made at the first launch, and again when the app draws them
+    /// differently, off the main actor.
+    func prepareFlatStyles() async {
+        if await FlatStyles.ensure(Theme.flat, styles: styles.root, components: components.root) {
+            styles.reload()
+            components.reload()
+        }
+        for style in styles.styles where Theme.flat.contains(where: { $0.id == style.id }) { ensureStyleCombobox(style) }
+    }
+
     func ensureStyleCombobox(_ style: LibraryStyle) {
         let name = "\(style.title) - \(StyleKind.combobox.label)"
         guard !components.components.contains(where: { $0.name == name }),
               let item = ComponentLibrary.items.first(where: { $0.id == "combobox-slider" }) else { return }
         var options = LibraryOptions()
         options.parameter = 1
-        guard let made = item.make(Theme.from(style), options) else { return }
+        // A Flat style is a built-in theme: its own colours, not ones read back from style.json.
+        let theme = Theme.flat.first { $0.id == style.id } ?? Theme.from(style)
+        guard let made = item.make(theme, options) else { return }
         let temp = FileManager.default.temporaryDirectory.appending(path: "mpcstudio-style-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: temp) }
         let doc = SkinDocument.blank(in: temp)

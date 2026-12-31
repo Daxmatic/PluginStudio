@@ -104,6 +104,7 @@ final class AppModel {
         await toolchain.validateAll()
         agent.workingDirectory = toolchain.projectsURL
         if toolchain.isReadyForBuilding, section == .setup { section = .agent }
+        await prepareFlatStyles()
     }
 
     // MARK: Built-in components
