@@ -15,6 +15,7 @@ struct OrganiseByGroupSheet: View {
     @State private var items: [OrganiseItem]
     @State private var order: [String]
     @State private var rows: Bool
+    @AppStorage("organiseTwins") private var twins: PageOrganiser.TwinMode = .nextPage
 
     init(skin: SkinDocument, rows: Bool) {
         self.skin = skin
@@ -28,7 +29,9 @@ struct OrganiseByGroupSheet: View {
         _rows = State(initialValue: rows)
     }
 
-    private var plan: PageOrganiser.Plan { skin.organisePlan(items, groupOrder: order, rows: rows) }
+    private var usedOrder: [String] { order.filter { name in items.contains { $0.group == name } } }
+    private var plan: PageOrganiser.Plan { skin.organisePlan(items, groupOrder: usedOrder, rows: rows, twins: twins) }
+    private var hasTwins: Bool { !PageOrganiser.twinGroups(usedOrder).isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -42,6 +45,14 @@ struct OrganiseByGroupSheet: View {
             }
             .pickerStyle(.segmented)
             .fixedSize()
+
+            if hasTwins {
+                Picker("Twin groups (A and B)", selection: $twins) {
+                    ForEach(PageOrganiser.TwinMode.allCases) { Text($0.title).tag($0) }
+                }
+                .fixedSize()
+                .help("Groups whose names differ by one letter or number, such as Osc A and Osc B: each control goes in the same slot as its twin")
+            }
 
             List {
                 ForEach(order, id: \.self) { group in
@@ -144,8 +155,7 @@ struct OrganiseByGroupSheet: View {
     }
 
     private func apply() {
-        let used = order.filter { name in items.contains { $0.group == name } }
-        model.organise(items, groupOrder: used, rows: rows)
+        model.organise(items, groupOrder: usedOrder, rows: rows, twins: twins)
         dismiss()
     }
 }

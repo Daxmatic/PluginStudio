@@ -17,8 +17,9 @@ struct MovePageButton: View {
     @State private var placement: Choice = .firstFree
     /// Row * 4 + column of the chosen slot.
     @State private var slot = 0
+    @AppStorage("moveAside") private var moveAside = true
 
-    private enum Choice: Hashable { case firstFree, slot, samePlace }
+    private enum Choice: Hashable { case firstFree, slot, twins, samePlace }
 
     private var pages: [SkinTab] { skin.pagesToMoveTo() }
     private var count: Int { skin.componentTops(of: nodes).filter { !$0.isGroupOutline }.count }
@@ -45,11 +46,15 @@ struct MovePageButton: View {
                 Picker("Place", selection: $placement) {
                     Text("First free slots").tag(Choice.firstFree)
                     Text("A slot…").tag(Choice.slot)
+                    Text("Twin slots").tag(Choice.twins)
                     Text("Same place").tag(Choice.samePlace)
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
                 if placement == .slot { slotGrid }
+                Toggle("Move what's in the way aside", isOn: $moveAside)
+                    .toggleStyle(.checkbox)
+                    .help("Components already on those slots move to the first free slots of that page, with their Q-Links, instead of ending up underneath")
                 Text(explanation).font(.caption).foregroundStyle(.secondary).frame(width: 300, alignment: .leading)
             }
             HStack {
@@ -66,6 +71,7 @@ struct MovePageButton: View {
         switch placement {
         case .firstFree: "Each component goes to the first free slots on that page, in reading order. Their Q-Link knobs follow."
         case .slot: "The top-left of the selection goes on the slot you pick; the others keep their distances. Numbers are the Q-Links."
+        case .twins: "Each component goes in the slot its twin has (Osc B Pitch where Osc A Pitch is: names that differ by one letter or number). Those without a twin go to the first free slots."
         case .samePlace: "Every component keeps its position. Their Q-Link knobs follow."
         }
     }
@@ -96,9 +102,10 @@ struct MovePageButton: View {
         let chosen: PageMove.Placement = switch placement {
         case .firstFree: .firstFreeSlots
         case .samePlace: .samePlace
+        case .twins: .twinSlots
         case .slot: .slot(row: slot / PageMove.columns, column: slot % PageMove.columns)
         }
-        model.moveToPage(nodes, page: page, placement: skin.file == .touch ? chosen : .samePlace)
+        model.moveToPage(nodes, page: page, placement: skin.file == .touch ? chosen : .samePlace, moveAside: moveAside)
         showing = false
     }
 }

@@ -194,6 +194,11 @@ struct CanvasView: View {
             }
             .onEnded { _ in
                 playDrag = nil
+                // Dropped on another component's slots: it settles there and the other moves aside (Option: drop freely).
+                if case .move(let applied) = dragMode, applied != .zero, !NSEvent.modifierFlags.contains(.option),
+                   let message = skin.settleDrop(of: skin.selection, movedBy: applied) {
+                    model.statusMessage = message
+                }
                 skin.endGesture()
                 dragMode = nil
                 marquee = nil

@@ -9,9 +9,9 @@ import Foundation
 
 extension AppModel {
 
-    func organise(_ items: [OrganiseItem], groupOrder: [String], rows: Bool) {
+    func organise(_ items: [OrganiseItem], groupOrder: [String], rows: Bool, twins: PageOrganiser.TwinMode) {
         guard let skin else { return }
-        switch skin.organise(items, groupOrder: groupOrder, rows: rows) {
+        switch skin.organise(items, groupOrder: groupOrder, rows: rows, twins: twins) {
         case .refused(let reason):
             statusMessage = reason
         case .organised(let groups, let pages, let newPages):

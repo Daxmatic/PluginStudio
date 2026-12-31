@@ -1,0 +1,107 @@
+//
+//  TwinAndAsideTests.swift
+//  MPC UI StudioTests
+//
+
+import CoreGraphics
+import Foundation
+import Testing
+@testable import MPC_UI_Studio
+
+@MainActor
+struct TwinAndAsideTests {
+
+    private func skin(names: [String], at slots: [(row: Int, column: Int)]) throws -> (SkinDocument, URL) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "mpcstudio-twins-\(UUID().uuidString)")
+        let skin = SkinDocument.blank(in: folder)
+        skin.params = ParameterTable(parameters: names.enumerated().map { PluginParameter(index: $0.offset, name: $0.element, kind: .float) })
+        let item = try #require(ComponentLibrary.items.first { $0.id == "knob-arc" })
+        for (n, slot) in slots.enumerated() {
+            var options = LibraryOptions()
+            options.parameter = n
+            options.origin = CGPoint(x: QLinks.slotX[slot.column], y: QLinks.slotY[slot.row])
+            let made = try #require(item.make(Theme.glowOnNight, options))
+            try AssetWriter.write(made.assets, into: skin.folder)
+            skin.addComponent(made)
+        }
+        return (skin, folder)
+    }
+
+    private func slot(of parameter: Int, in skin: SkinDocument, tab: SkinTab? = nil) -> SlotGrid.Area? {
+        guard let tab = tab ?? skin.currentTab else { return nil }
+        return skin.slotBlocks(on: tab).first { $0.parameter == parameter }?.area
+    }
+
+    @Test func twinsAreNamesThatDifferByOneLetterOrNumber() {
+        #expect(PageOrganiser.twinKey("Osc A Pitch")?.base == PageOrganiser.twinKey("Osc B Pitch")?.base)
+        #expect(PageOrganiser.twinKey("Env 1 Attack")?.mark == "1")
+        #expect(PageOrganiser.twinKey("Filter Cutoff") == nil)
+        #expect(PageOrganiser.twinGroups(["Osc A", "Filter", "Osc B"]) == [2: 0])
+    }
+
+    @Test func aTwinGroupGetsTheSameSlotsOnTheNextPage() {
+        let one = PageOrganiser.Unit(laneSpan: 1, length: 1)
+        // Osc A: Pitch, Wave, Level; Osc B: Wave, Pitch (other order), Level.
+        let plan = PageOrganiser.plan(units: Array(repeating: one, count: 6), groups: [[0, 1, 2], [3, 4, 5]],
+                                      twinOf: [1: 0], partner: [3: 1, 4: 0, 5: 2], mode: .nextPage)
+        #expect(plan.placements[4] == .init(page: 1, lane: 0, position: 0))   // B Pitch where A Pitch is
+        #expect(plan.placements[3] == .init(page: 1, lane: 0, position: 1))
+        #expect(plan.placements[5] == .init(page: 1, lane: 0, position: 2))
+    }
+
+    @Test func alignedTwinsSitInTheNextLaneLinedUp() {
+        let one = PageOrganiser.Unit(laneSpan: 1, length: 1)
+        let plan = PageOrganiser.plan(units: Array(repeating: one, count: 4), groups: [[0, 1], [2, 3]],
+                                      twinOf: [1: 0], partner: [2: 1, 3: 0], mode: .aligned)
+        #expect(plan.placements[3] == .init(page: 0, lane: 1, position: 0))
+        #expect(plan.placements[2] == .init(page: 0, lane: 1, position: 1))
+    }
+
+    @Test func movingToTwinSlotsMovesWhatIsThereAside() throws {
+        // Page F1: Osc A Pitch top-left. Osc B Pitch also on F1, at the bottom right.
+        let (skin, folder) = try skin(names: ["Osc A Pitch", "Osc B Pitch", "Glide"], at: [(0, 0), (3, 3), (2, 2)])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        skin.addSubPage(toFunctionKey: 0, named: "Osc B")
+        let second = try #require(skin.currentTab)
+        // Glide, on the sub-page, sits in the top-left slot Osc B Pitch is about to take.
+        skin.currentTabIndex = 0
+        let firstPage = try #require(skin.currentTab)
+        let glide = try #require(skin.slotBlocks(on: firstPage).first { $0.parameter == 2 })
+        _ = skin.moveToPage(glide.nodes, to: second, placement: .slot(row: 0, column: 0))
+
+        let first = try #require(skin.currentTab)
+        let oscB = try #require(skin.slotBlocks(on: first).first { $0.parameter == 1 })
+        let subPage = try #require(skin.tabs.first { $0.fnKeySubIndex == 1 })
+        let outcome = skin.moveToPage(oscB.nodes, to: subPage, placement: .twinSlots)
+        guard case .moved(let result) = outcome else { Issue.record("refused: \(outcome)"); return }
+        #expect(result.movedAside == 1)
+        let page = try #require(skin.tabs.first { $0.fnKeySubIndex == 1 })
+        #expect(slot(of: 1, in: skin, tab: page) == SlotGrid.Area(columns: 0...0, rows: 0...0))
+        #expect(slot(of: 2, in: skin, tab: page) == SlotGrid.Area(columns: 1...1, rows: 0...0))
+    }
+
+    @Test func droppingOnAnotherComponentSwapsThem() throws {
+        let (skin, folder) = try skin(names: ["Cutoff", "Reso"], at: [(0, 0), (0, 1)])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tab = try #require(skin.currentTab)
+        let cutoff = try #require(skin.slotBlocks(on: tab).first { $0.parameter == 0 })
+        let ids = Set(cutoff.nodes.map(\.id))
+        // Drag Cutoff most of the way onto Reso's slot.
+        let delta = CGSize(width: 300, height: 6)
+        skin.beginGesture()
+        skin.move(ids: ids, by: delta)
+        let message = skin.settleDrop(of: ids, movedBy: delta)
+        skin.endGesture()
+        #expect(message != nil)
+        #expect(slot(of: 0, in: skin) == SlotGrid.Area(columns: 1...1, rows: 0...0))
+        #expect(slot(of: 1, in: skin) == SlotGrid.Area(columns: 0...0, rows: 0...0))
+        // Snapped exactly: Cutoff now sits where Reso sat, to the pixel.
+        let after = try #require(skin.currentTab)
+        let moved = try #require(skin.slotBlocks(on: after).first { $0.parameter == 0 })
+        #expect(moved.rect.minX - QLinks.slotX[1] == cutoff.rect.minX - QLinks.slotX[0])
+        #expect(moved.rect.minY == cutoff.rect.minY)
+        // One undo step brings both back.
+        skin.undo()
+        #expect(slot(of: 0, in: skin) == SlotGrid.Area(columns: 0...0, rows: 0...0))
+    }
+}

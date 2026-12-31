@@ -21,6 +21,8 @@ extension SkinDocument {
         var qlinkConflicts = 0
         /// The new page had no focus frames; the old page's were copied.
         var copiedFrames = false
+        /// Components already on the new page that moved aside to free slots.
+        var movedAside = 0
     }
 
     enum PageMoveOutcome: Equatable {
@@ -45,7 +47,7 @@ extension SkinDocument {
     }
 
     @discardableResult
-    func moveToPage(_ nodes: [SceneNode], to destination: SkinTab, placement: PageMove.Placement) -> PageMoveOutcome {
+    func moveToPage(_ nodes: [SceneNode], to destination: SkinTab, placement: PageMove.Placement, moveAside: Bool = true) -> PageMoveOutcome {
         guard isEditable, let source = currentTab else { return .refused("This skin can't be edited") }
         guard source.index != destination.index, source.rootPath != destination.rootPath else {
             return .refused("Choose another page: these components are already on it")
@@ -56,12 +58,35 @@ extension SkinDocument {
         let rects = groups.map { group in group.dropFirst().reduce(group[0].rect) { $0.union($1.rect) } }
 
         let plan: PageMove.Plan
-        switch PageMove.plan(units: rects, placement: touch ? placement : .samePlace, occupied: occupiedRects(on: destination)) {
+        // For twin slots: where each component's twin is (Osc A Pitch for Osc B Pitch).
+        let twinAreas: [SlotGrid.Area?] = placement == .twinSlots ? groups.map { group in
+            group.lazy.compactMap { $0.handle.flatMap(ParameterTable.parameterIndex(of:)) }.first.flatMap { twinArea(ofParameter: $0) }
+        } : []
+        switch PageMove.plan(units: rects, placement: touch ? placement : .samePlace, occupied: occupiedRects(on: destination), twinAreas: twinAreas) {
         case .success(let made): plan = made
         case .failure(.noRoom(let needed, let free)):
             return .refused("No room on \(keyLabel(of: destination)) · \(destination.name): the components need \(needed) free slot\(needed == 1 ? "" : "s") and it has \(free)")
         case .failure(.outsideGrid):
             return .refused("The selection doesn't fit from that slot: part of it would be off the slot grid")
+        }
+
+        // What is already on the new page where the components land moves aside to free slots.
+        var asideMoves: [(block: SlotBlock, offset: CGSize)] = []
+        var stuck = 0
+        if touch && moveAside {
+            var landing = Set<Int>()
+            for (index, rect) in rects.enumerated() {
+                if let area = SlotGrid.area(for: rect.offsetBy(dx: plan.offsets[index].width, dy: plan.offsets[index].height)) {
+                    landing.formUnion(PageMove.cellsOf(area))
+                }
+            }
+            let blocks = slotBlocks(on: destination)
+            let inWay = blocks.filter { !PageMove.cellsOf($0.area).isDisjoint(with: landing) }
+            let others = blocks.filter { PageMove.cellsOf($0.area).isDisjoint(with: landing) }.reduce(into: Set<Int>()) { $0.formUnion(PageMove.cellsOf($1.area)) }
+            for (block, target) in zip(inWay, PageMove.moveAside(inWay.map(\.area), blocked: landing, occupied: others)) {
+                guard let target else { stuck += 1; continue }
+                asideMoves.append((block, CGSize(width: target.rect.minX - block.area.rect.minX, height: target.rect.minY - block.area.rect.minY)))
+            }
         }
 
         // The knob beside each component before and after the move, for the parameters its widgets edit.
@@ -94,7 +119,14 @@ extension SkinDocument {
         let copyFrames = touch && destination.qlinkBounds.isEmpty && !source.qlinkBounds.isEmpty
         let frameText = source.qlinkBounds.map { JSON.string(RectString.format($0)) }
         let direction = qlinkDirection(for: source)
-        var result = PageMoveResult(moved: groups.count, overlaps: plan.overlaps, copiedFrames: copyFrames)
+        var result = PageMoveResult(moved: groups.count, overlaps: moveAside && touch ? stuck : plan.overlaps,
+                                    copiedFrames: copyFrames, movedAside: asideMoves.count)
+        // Their knobs on the new page move with them.
+        let asideLinks: [(parameter: Int, from: Int?, to: Int?)] = asideMoves.compactMap { move in
+            guard let parameter = move.block.parameter else { return nil }
+            let was = CGPoint(x: move.block.rect.midX, y: move.block.rect.midY)
+            return (parameter, QLinks.link(at: was), QLinks.link(at: CGPoint(x: was.x + move.offset.width, y: was.y + move.offset.height)))
+        }
         var conflicts = 0
 
         let hasQLinks = touch && qlinks != nil
@@ -113,6 +145,17 @@ extension SkinDocument {
                 }
                 taken.append(entry)
             }
+            for move in asideMoves {
+                for node in move.block.nodes {
+                    guard node.boundsKind == "Absolute", case .index(let at)? = node.path.last, to.indices.contains(at) else { continue }
+                    let boundsPath: JSONPath = [.key("bounds"), .key("bounds")]
+                    if let text = to[at].value(at: boundsPath)?.stringValue, var r = RectString.parse(text) {
+                        r.origin.x += move.offset.width
+                        r.origin.y += move.offset.height
+                        to[at].setValue(.string(RectString.format(r)), at: boundsPath)
+                    }
+                }
+            }
             for pick in picked.reversed() where from.indices.contains(pick.index) { from.remove(at: pick.index) }
             to.append(contentsOf: taken)
             tree.setValue(.array(from), at: sourceList)
@@ -127,6 +170,17 @@ extension SkinDocument {
                 }
             }
             let j = Self.ensureEntry(&q, for: destination)
+            // Knobs of what moved aside: freed first, then set at the new places, before the moved components claim theirs.
+            for link in asideLinks {
+                guard let old = link.from, (1...16).contains(old) else { continue }
+                let path = Self.entryPath(j) + [.key("Q-Links"), .key("Q-Link \(old)")]
+                if q.value(at: path)?.intValue == link.parameter { q.setValue(.int(-1), at: path) }
+            }
+            for link in asideLinks {
+                guard let new = link.to, (1...16).contains(new) else { continue }
+                let path = Self.entryPath(j) + [.key("Q-Links"), .key("Q-Link \(new)")]
+                if (q.value(at: path)?.intValue ?? -1) == -1 { q.setValue(.int(link.parameter), at: path) }
+            }
             if copyFrames, let direction { q.setValue(.string(direction.rawValue), at: Self.entryPath(j) + [.key("Bank Direction")]) }
             for move in linkMoves {
                 guard let new = move.to, (1...16).contains(new) else { continue }

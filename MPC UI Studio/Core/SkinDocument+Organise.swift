@@ -76,10 +76,14 @@ extension SkinDocument {
     private func unionRect(_ nodes: [SceneNode]) -> CGRect { nodes.dropFirst().reduce(nodes[0].rect) { $0.union($1.rect) } }
 
     /// What organising `items` in `groupOrder` would do, without doing it.
-    func organisePlan(_ items: [OrganiseItem], groupOrder: [String], rows: Bool) -> PageOrganiser.Plan {
+    func organisePlan(_ items: [OrganiseItem], groupOrder: [String], rows: Bool,
+                      twins: PageOrganiser.TwinMode = .off) -> PageOrganiser.Plan {
         let units = items.map { PageOrganiser.unit(for: $0.area, rows: rows) }
         let groups = groupOrder.map { name in items.indices.filter { items[$0].group == name } }
-        return PageOrganiser.plan(units: units, groups: groups)
+        let twinOf = PageOrganiser.twinGroups(groupOrder)
+        let groupOf = items.map { groupOrder.firstIndex(of: $0.group) ?? -1 }
+        let partner = PageOrganiser.partners(names: items.map(\.name), groupOf: groupOf, twinOf: twinOf)
+        return PageOrganiser.plan(units: units, groups: groups, twinOf: twinOf, partner: partner, mode: twins)
     }
 
     /// The sub-pages of the current page's function key after it with nothing on the slot grid: used before new ones.
@@ -91,12 +95,13 @@ extension SkinDocument {
     }
 
     @discardableResult
-    func organise(_ items: [OrganiseItem], groupOrder: [String], rows: Bool) -> OrganiseOutcome {
+    func organise(_ items: [OrganiseItem], groupOrder: [String], rows: Bool,
+                  twins: PageOrganiser.TwinMode = .off) -> OrganiseOutcome {
         if let organiseBlocker { return .refused(organiseBlocker) }
         guard let source = currentTab, !items.isEmpty else { return .refused("There is nothing on the slot grid to organise") }
-        let plan = organisePlan(items, groupOrder: groupOrder, rows: rows)
+        let plan = organisePlan(items, groupOrder: groupOrder, rows: rows, twins: twins)
         if let index = plan.placements.firstIndex(where: { $0 == nil }) {
-            return .refused("\(items[index].name) is too large for a page")
+            return .refused("\(items[index].name) found no free slot: try fewer twins or another order")
         }
 
         // Page 0 is this page; then empty sub-pages of the same key; then new sub-pages.
