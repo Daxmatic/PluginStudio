@@ -68,9 +68,9 @@ Get the latest `Plugin-Studio-<version>.dmg` from **[Releases](https://github.co
 
 ## More styles
 
-The app comes with two built-in themes. Many more looks are in the companion repository **[Plugin Studio Styles](https://github.com/Daxmatic/PluginStudio-Styles)**:
+The app comes with two built-in themes and, since 1.3, six **Flat** themes that are also styles (Library → Styles), made by the app itself with no download. Many more looks are in the companion repository **[Plugin Studio Styles](https://github.com/Daxmatic/PluginStudio-Styles)**:
 
-- **Sixteen complete styles:** Rainbow Dark, Rainbow Light, Neon Tube, Analog Amber, Candy Pop, Phosphor CRT, Synthwave Sunset, Blueprint, Aurora Glass, 70s Sunburst, Circuit Board, Liquid Gloss, Walnut Mono Synth, Tweed Amp, Stompbox Enamel and Drum Machine Grey.
+- **Sixteen more complete styles:** Rainbow Dark, Rainbow Light, Neon Tube, Analog Amber, Candy Pop, Phosphor CRT, Synthwave Sunset, Blueprint, Aurora Glass, 70s Sunburst, Circuit Board, Liquid Gloss, Walnut Mono Synth, Tweed Amp, Stompbox Enamel and Drum Machine Grey.
 - **What each style includes:** knobs (unipolar, bipolar, menu), faders, toggles, 2-, 3- and 4-way segment switches, cards and a page background, all with text of at least 30 px.
 - **Install them:** in **Library → Styles**, click **Download Styles** (or **Install from File…** with a downloaded pack zip). No Terminal needed. The styles then appear there and in **My Components**; apply one to a page or to the whole plugin.
 - **A reference plugin** (AllUIStuff) that shows every style on the MPC.
