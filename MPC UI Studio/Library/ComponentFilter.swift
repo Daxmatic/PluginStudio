@@ -46,9 +46,11 @@ nonisolated struct ComponentFilter: Equatable {
         return counts.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }.map { ($0, counts[$0] ?? 0) }
     }
 
-    /// The matching components under headings: by style when a kind is chosen, else by kind. Empty while nothing is chosen.
-    func sections(in groups: [(kind: String, items: [SavedComponent])]) -> [(heading: String, items: [SavedComponent])] {
-        guard isActive else { return [] }
+    /// The matching components under headings: by style when a kind is chosen, else by kind. Empty while nothing is
+    /// chosen, unless `everythingWhenInactive` (the browser window, which has room for all of them).
+    func sections(in groups: [(kind: String, items: [SavedComponent])],
+                  everythingWhenInactive: Bool = false) -> [(heading: String, items: [SavedComponent])] {
+        guard isActive || everythingWhenInactive else { return [] }
         let matching = groups.map { group in
             (kind: group.kind, items: group.items.filter { (kind == nil || group.kind == kind)
                 && (style == nil || Self.style(of: $0) == style) && matchesQuery($0) })

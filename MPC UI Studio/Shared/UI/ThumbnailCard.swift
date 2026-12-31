@@ -16,13 +16,15 @@ struct ThumbnailCard<Placeholder: View>: View {
     let background: Color
     let help: String
     let action: () -> Void
+    /// The picture tile's height: 96 in the side panels, larger in the component browser.
+    var tileHeight: CGFloat = 96
     /// Shown until the thumbnail is ready, or when there is none.
     @ViewBuilder let placeholder: Placeholder
 
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                CardTile(background: background, height: 96) {
+                CardTile(background: background, height: tileHeight) {
                     if let thumbnail {
                         Image(decorative: thumbnail, scale: 2)
                             .resizable().interpolation(.high).scaledToFit().padding(10)

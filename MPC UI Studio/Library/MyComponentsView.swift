@@ -21,6 +21,7 @@ struct MyComponentsView: View {
     @State private var filter = ComponentFilter()
     @State private var renaming: SavedComponent?
     @State private var renameText = ""
+    @State private var browsing = false
 
     private var store: ComponentStore { model.components }
     private var selectionCount: Int { skin.selectedNodes.count }
@@ -37,12 +38,23 @@ struct MyComponentsView: View {
                         description: Text("Select widgets on the canvas and save them. Open any finished plugin to lift its widgets into your own library."))
                         .frame(maxWidth: .infinity)
                 } else {
+                    Button {
+                        browsing = true
+                    } label: {
+                        Label("Browse All Components…", systemImage: "square.grid.3x3")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .controlSize(.large)
+                    .help("Open My Components in a large window, with big pictures to choose from")
                     TextField("Search names", text: $filter.query).textFieldStyle(.roundedBorder)
                     filters
                     results
                 }
             }
             .padding(14)
+        }
+        .sheet(isPresented: $browsing) {
+            ComponentBrowser(skin: skin, filter: $filter)
         }
         .alert("Save as component", isPresented: $naming) {
             TextField("Name", text: $newName)
