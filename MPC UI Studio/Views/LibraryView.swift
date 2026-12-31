@@ -127,7 +127,7 @@ struct LibraryView: View {
         // Stagger new items so they do not stack exactly.
         let count = skin.currentTab?.nodes.count ?? 0
         options.origin = CGPoint(x: 60 + CGFloat(count % 8) * 28, y: 60 + CGFloat(count % 8) * 28)
-        if item.bindsParameter { options.parameter = skin.nextFreeParameter() }
+        if item.bindsParameter { options.bindFreeParameters(for: item, in: skin) }
         if let p = options.parameter.flatMap({ skin.params.parameter(at: $0) }), p.isChoice,
            item.segments != nil || item.id == "overlay-menu" || item.id == "combobox-slider" {
             options.fullNames = p.choices

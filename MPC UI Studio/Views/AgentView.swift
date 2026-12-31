@@ -41,7 +41,7 @@ struct AgentView: View {
                     .help("Start a new plugin: the agent asks for the basics, then builds it (⌘N)")
                     .disabled(!model.isReadyForAgent || agent.isRunning)
                 PopoverMenu(title: "Open in Studio", systemImage: "paintbrush.pointed", keepsButtonStyle: true) { close in
-                    ForEach(model.listProjects(), id: \.self) { url in
+                    ForEach(model.recentProjects, id: \.self) { url in
                         PopoverMenuItem(title: url.lastPathComponent) { close(); model.openProject(url) }
                     }
                     Divider().padding(.vertical, 3)
@@ -75,30 +75,51 @@ struct AgentView: View {
         if model.isReadyForAgent, !model.agent.isRunning { showingBrief = true }
     }
 
-    // MARK: Welcome
+    // MARK: Start page
 
+    /// The app's start page: make a new plugin, pick up one you worked on, or ask the agent about the open one.
+    /// Compact and aligned to the top left, like a Mac app's start list.
     private var welcome: some View {
-        VStack(spacing: 22) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 44))
-                .foregroundStyle(.tint)
-            Text("What plugin shall we build?")
-                .font(.largeTitle.bold())
-            Text("The agent follows the mpc-plugin-dev skill and both SDKs, builds for arm64 and arm32 with Zig, and tests the result. Nothing is installed without you.")
-                .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: 560)
-            Button { showingBrief = true } label: {
-                Label("New Plugin…", systemImage: "plus.circle.fill").font(.title3)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 24) {
+                HStack(spacing: 12) {
+                    Image("WelcomeArt")
+                        .resizable().frame(width: 48, height: 48)
+                        .clipShape(.rect(cornerRadius: 10))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Plugin Studio").font(.title2.weight(.semibold))
+                        Text("Build a new plugin, or carry on with one.").foregroundStyle(.secondary)
+                    }
+                }
+
+                Button { showingBrief = true } label: { Label("New Plugin…", systemImage: "plus.circle.fill") }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .help("The agent asks for the basics, then builds and tests the plugin. Nothing is installed without you (⌘N)")
+
+                RecentProjectsList()
+
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Ask the agent").font(.headline)
+                    composer(model.agent)
+                }
             }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            Text("or ask anything about an existing project below")
-                .font(.callout).foregroundStyle(.tertiary)
-            composer(model.agent).frame(maxWidth: 700)
+            .frame(maxWidth: 640, alignment: .leading)
+            .padding(24)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
         }
-        .padding(40)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// Which folder the agent works in: the open plugin, or the projects folder when none is open.
+    private var workingOn: some View {
+        let folder = model.agent.workingDirectory.standardizedFileURL
+        let isProjects = folder.path == model.toolchain.projectsURL.standardizedFileURL.path
+        return Label(isProjects ? "Working in your projects folder" : "Working on \(folder.lastPathComponent)",
+                     systemImage: isProjects ? "folder" : "shippingbox")
+            .font(.caption).foregroundStyle(.secondary)
+            .help(isProjects ? "No plugin is open, so the agent works in the projects folder: new plugins go there"
+                             : "Requests go to this plugin, the one open in the Studio")
     }
 
     // MARK: Transcript
@@ -136,6 +157,13 @@ struct AgentView: View {
     }
 
     private func composer(_ agent: AgentSession) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            workingOn
+            composerField(agent)
+        }
+    }
+
+    private func composerField(_ agent: AgentSession) -> some View {
         HStack(alignment: .bottom, spacing: 10) {
             TextField("Describe a change, or ask a question…", text: $draft, axis: .vertical)
                 .textFieldStyle(.plain)

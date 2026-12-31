@@ -55,12 +55,14 @@ struct AppCommands: Commands {
                 .keyboardShortcut("n")
             Button("Open Project…") { model.chooseAndOpenProject() }
                 .keyboardShortcut("o")
-            Menu("Open Recent Project") {
-                let projects = model.listProjects()
+            Menu("Open Recent") {
+                let projects = model.recentProjects
                 if projects.isEmpty { Text("No projects yet") }
                 ForEach(projects, id: \.self) { url in
                     Button(url.lastPathComponent) { model.openProject(url) }
                 }
+                Divider()
+                Button("Other Folder…") { model.chooseAndOpenProject() }
             }
             Divider()
             Button("Close Project") { model.closeProject() }

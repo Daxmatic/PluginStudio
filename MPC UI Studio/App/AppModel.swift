@@ -55,6 +55,8 @@ final class AppModel {
 
     /// The plugin project or skin folder currently open.
     private(set) var projectURL: URL?
+    /// Folders opened most recently, newest first (paths, kept between launches). See AppModel+Recent.
+    var recentPaths: [String] = UserDefaults.standard.stringArray(forKey: RecentProjects.defaultsKey) ?? []
     private(set) var skin: SkinDocument?
     /// The SDK's ui.json for the open project, when it has one.
     private(set) var layout: LayoutDocument?
@@ -86,6 +88,7 @@ final class AppModel {
         toolchain = config
         agent = AgentSession(workingDirectory: config.projectsURL)
         build.beforeBuild = { [weak self] project in self?.cleanUpSkins(in: project) ?? [] }
+        agent.onProjectChanged = { [weak self] folder in self?.agentChanged(folder) }
     }
 
     /// The toolchain is verified and the chosen agent engine can run (CLI found, or an API key stored).
@@ -171,7 +174,8 @@ final class AppModel {
     /// Open an SDK project (ui.json + params.json), a skin folder (TUI.json), or a folder with both.
     /// Picking a project's build output opens the project itself: the output is rebuilt every time,
     /// so it is never the place to edit.
-    func openProject(_ picked: URL) {
+    /// `showStudio: false` loads the project without leaving the screen the user is on (the Agent screen after a run).
+    func openProject(_ picked: URL, showStudio: Bool = true) {
         let url = PluginProject.resolveRoot(picked)
         let params = ParameterTable.discover(near: url)
         var opened: [String] = []
@@ -216,6 +220,7 @@ final class AppModel {
         // the project's ui.json is one click away in the toolbar switch.
         studioMode = newSkin != nil ? .skin : (newLayout != nil ? .layout : .skin)
         projectURL = url
+        noteRecent(url)
         build.project = PluginProject(root: url).hasPluginManifest ? url : nil
         images.invalidate()
         lastError = problems.isEmpty ? nil : problems.joined(separator: "\n")
@@ -223,7 +228,22 @@ final class AppModel {
             ? "Opened \(url.lastPathComponent): \(opened.joined(separator: ", "))"
             : "Opened the project \(url.lastPathComponent) (its build output is rebuilt, so it is not edited): \(opened.joined(separator: ", "))"
         agent.workingDirectory = url
-        section = .studio
+        if showStudio { section = .studio }
+    }
+
+    /// A finished agent run changed `folder`: load it into the Studio, so the plugin that was just built is there when
+    /// the user opens the Studio. The screen stays where it is. Unsaved edits in the Studio are never replaced.
+    func agentChanged(_ folder: URL) {
+        let url = PluginProject.resolveRoot(folder)
+        if skin?.isDirty == true || layout?.isDirty == true {
+            statusMessage = "The agent changed \(url.lastPathComponent), but the Studio has unsaved edits, so it was not reloaded. Save, then open it from the toolbar"
+            return
+        }
+        let sameProject = projectURL.map { PluginProject.resolveRoot($0).standardizedFileURL.path } == url.standardizedFileURL.path
+        let page = sameProject ? skin?.currentTabIndex : nil
+        openProject(url, showStudio: false)
+        if let page, let skin, skin.tabs.indices.contains(page) { skin.currentTabIndex = page }
+        statusMessage = (sameProject ? "Reloaded " : "Opened ") + "\(url.lastPathComponent) in the Studio: the agent changed it"
     }
 
     // MARK: One project: edit, build, deploy
@@ -362,6 +382,8 @@ final class AppModel {
         layout = nil
         projectURL = nil
         uiSource = .none
+        // The agent follows the Studio: with no plugin open it works in the projects folder again.
+        if !agent.isRunning { agent.workingDirectory = toolchain.projectsURL }
     }
 
     func saveSkin() {
@@ -385,7 +407,7 @@ final class AppModel {
         guard let skin, skin.isEditable else { return }
         let theme = self.theme
         var resolved = options
-        if item.bindsParameter, resolved.parameter == nil { resolved.parameter = skin.nextFreeParameter() }
+        if item.bindsParameter, resolved.parameter == nil { resolved.bindFreeParameters(for: item, in: skin) }
         let finalOptions = resolved
         let folder = skin.folder
 
@@ -394,7 +416,11 @@ final class AppModel {
             guard let component else { lastError = "Could not render “\(item.title)”."; return }
             do {
                 try AssetWriter.write(component.assets, into: folder)
-                origins(for: skin).record(GeneratedOrigin(item: item.id, options: finalOptions), forPaths: component.assets.keys)
+                // A bank's buttons each have their own parameter, so Redraw can't yet tell one bank from four
+                // separate buttons: it is not offered for banks.
+                if item.parameterCount == 1 {
+                    origins(for: skin).record(GeneratedOrigin(item: item.id, options: finalOptions), forPaths: component.assets.keys)
+                }
                 images.invalidate()
                 guard skin.addComponent(component, replacingEntries: old) else {
                     lastError = "The page changed while “\(item.title)” was being made, so nothing was swapped. Swap again."
@@ -892,6 +918,13 @@ final class AppModel {
         let area = old.reduce(old.first?.rect ?? node.rect) { $0.union($1.rect) }
         var options = LibraryOptions()
         options.parameter = node.handle.flatMap(ParameterTable.parameterIndex(of:))
+        if item.parameterCount > 1 {
+            // A bank in place of several controls takes their parameters, in the order they were on the page.
+            var seen: Set<Int> = []
+            let bound = old.compactMap { $0.handle.flatMap(ParameterTable.parameterIndex(of:)) }.filter { seen.insert($0).inserted }
+            if let first = bound.first { options.parameter = first }
+            options.moreParameters = Array(bound.dropFirst().prefix(item.parameterCount - 1))
+        }
         if let parameter = options.parameter, let p = skin.params.parameter(at: parameter), p.isChoice {
             options.fullNames = p.choices
             if case .fits(let labels) = RadioLabelRule.evaluate(choices: p.choices).outcome { options.captions = labels }
@@ -921,7 +954,9 @@ final class AppModel {
         if matchSize { made = ComponentScaling.fitted(made, into: plan.area, within: skin.currentTab?.row(containing: plan.area)) }
         do {
             try AssetWriter.write(made.assets, into: skin.folder)
-            origins(for: skin).record(GeneratedOrigin(item: item.id, options: plan.options), forPaths: made.assets.keys)
+            if item.parameterCount == 1 {
+                origins(for: skin).record(GeneratedOrigin(item: item.id, options: plan.options), forPaths: made.assets.keys)
+            }
             images.invalidate()
             skin.addComponent(made, replacingEntries: plan.old)
         } catch {

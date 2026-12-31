@@ -104,6 +104,71 @@ final class PresetBank {
         if copy != entries[index] { entries[index] = copy }
     }
 
+    /// Make preset `id` set every parameter it doesn't set yet, to the value it would start from: the preset it is
+    /// based on when that one sets it (following its own base in turn), else the parameter's default.
+    /// Returns how many were added.
+    @discardableResult
+    func setAllParameters(of id: PresetEntry.ID, params: ParameterTable) -> Int {
+        guard let entry = entries.first(where: { $0.id == id }) else { return 0 }
+        let missing = params.parameters.filter { p in
+            guard let key = p.stringID, !key.isEmpty else { return false }
+            return !entry.values.contains { $0.id == key }
+        }
+        guard !missing.isEmpty else { return 0 }
+        let inherited = inheritedValues(of: entry)
+        update(id) { e in
+            for p in missing {
+                let key = p.stringID ?? ""
+                e.values.append(PresetValue(id: key, value: inherited[key] ?? Self.startValue(of: p)))
+            }
+        }
+        return missing.count
+    }
+
+    /// The values an entry's base chain sets (nearest base wins). Stops at a loop or an unknown name.
+    private func inheritedValues(of entry: PresetEntry) -> [String: JSON] {
+        var result: [String: JSON] = [:]
+        var seen: Set<String> = []
+        var base = entry.base
+        while !base.isEmpty, seen.insert(base).inserted, let source = entries.first(where: { $0.name == base }) {
+            for value in source.values where result[value.id] == nil { result[value.id] = value.value }
+            base = source.base
+        }
+        return result
+    }
+
+    /// A parameter's default, as its own kind: a choice by its label, a switch as true or false, a whole number for an int.
+    nonisolated static func startValue(of p: PluginParameter) -> JSON {
+        if p.isChoice, let first = p.choices.first {
+            let index = Int(p.defaultValue ?? 0)
+            return .string(p.choices.indices.contains(index) ? p.choices[index] : first)
+        }
+        if p.kind == .bool { return .bool((p.defaultValue ?? 0) != 0) }
+        let number = p.defaultValue ?? p.minValue ?? 0
+        return p.kind == .int ? .int(Int(number.rounded())) : .double(number)
+    }
+
+    /// Give the presets from `start` on (the ones an import just added) `group` and `folder` where they have none.
+    /// A preset saved on the MPC usually has a plain name, so it would otherwise sit outside every folder.
+    /// A group needs a folder (docs/presets.md), so without a folder the group is left out; a hyphen would split
+    /// the file name, so it becomes a space. Returns how many presets changed.
+    @discardableResult
+    func placeImported(from start: Int, group: String, folder: String) -> Int {
+        func clean(_ text: String) -> String {
+            text.replacingOccurrences(of: "-", with: " ").trimmingCharacters(in: .whitespaces)
+        }
+        let folder = clean(folder)
+        let group = folder.isEmpty ? "" : clean(group)
+        guard !folder.isEmpty, start < entries.count else { return 0 }
+        var changed = 0
+        for index in max(0, start)..<entries.count where entries[index].folder.isEmpty && entries[index].group.isEmpty {
+            entries[index].folder = folder
+            entries[index].group = group
+            changed += 1
+        }
+        return changed
+    }
+
     // MARK: JSON
 
     private nonisolated static func entry(from json: JSON) -> PresetEntry? {

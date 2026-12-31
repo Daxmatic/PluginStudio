@@ -144,16 +144,21 @@ nonisolated enum QLinks {
         }
     }
 
+    /// The knob that sits beside a control centred at `centre`: slot row r, column c = Q-Link 13 + c - 4r.
+    /// Nil for a point outside the slot area (the header, the Q-Link sidebar).
+    static func link(at centre: CGPoint) -> Int? {
+        guard centre.x < MPCScreen.qlinkSidebarX, centre.y > 35, centre.y < 614 else { return nil }
+        let column = slotX.indices.min { abs(slotX[$0] + 139 - centre.x) < abs(slotX[$1] + 139 - centre.x) } ?? 0
+        let row = slotY.indices.min { abs(slotY[$0] + 53 - centre.y) < abs(slotY[$1] + 53 - centre.y) } ?? 0
+        return 13 + column - 4 * row
+    }
+
     /// The knob next to each control edits it: a control in slot row r, column c gets Q-Link 13 + c - 4r.
     static func matching(_ tab: SkinTab) -> [Int] {
         var result = [Int](repeating: -1, count: 16)
         for node in tab.nodes where node.depth == 0 {
-            guard let handle = node.handle, let parameter = ParameterTable.parameterIndex(of: handle) else { continue }
-            let c = CGPoint(x: node.rect.midX, y: node.rect.midY)
-            guard c.x < MPCScreen.qlinkSidebarX, c.y > 35, c.y < 614 else { continue }
-            let column = slotX.indices.min { abs(slotX[$0] + 139 - c.x) < abs(slotX[$1] + 139 - c.x) } ?? 0
-            let row = slotY.indices.min { abs(slotY[$0] + 53 - c.y) < abs(slotY[$1] + 53 - c.y) } ?? 0
-            let link = 13 + column - 4 * row
+            guard let handle = node.handle, let parameter = ParameterTable.parameterIndex(of: handle),
+                  let link = link(at: CGPoint(x: node.rect.midX, y: node.rect.midY)) else { continue }
             if result[link - 1] == -1 { result[link - 1] = parameter }
         }
         return result

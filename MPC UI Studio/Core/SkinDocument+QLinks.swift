@@ -17,7 +17,7 @@ extension SkinDocument {
     func qlinkAssignments(for tab: SkinTab) -> [Int]? { qlinks.flatMap { QLinks.assignments(in: $0, for: tab) } }
 
     /// Make sure `tab` has a map entry (created with the knobs that sit next to its controls).
-    private static func ensureEntry(_ q: inout JSON, for tab: SkinTab) -> Int {
+    static func ensureEntry(_ q: inout JSON, for tab: SkinTab) -> Int {
         if let i = QLinks.entryIndex(in: q, for: tab) { return i }
         var map = q.value(at: [.key("Screen Mode Q-Links"), .key("map")])?.arrayValue ?? []
         map.append(QLinks.entry(for: tab, direction: .column, assignments: QLinks.matching(tab)))
@@ -25,7 +25,7 @@ extension SkinDocument {
         return map.count - 1
     }
 
-    private static func entryPath(_ i: Int) -> JSONPath { [.key("Screen Mode Q-Links"), .key("map"), .index(i)] }
+    static func entryPath(_ i: Int) -> JSONPath { [.key("Screen Mode Q-Links"), .key("map"), .index(i)] }
 
     /// Group the knobs by rows or columns. The dashed focus rectangles on the page follow.
     func setQLinkDirection(_ direction: BankDirection, for tab: SkinTab) {

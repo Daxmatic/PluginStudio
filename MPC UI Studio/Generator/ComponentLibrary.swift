@@ -89,6 +89,16 @@ nonisolated struct LibraryOptions: Sendable {
     var frames = 127
     var knobSize = 96
     var knobStyle: KnobStyle = .arc
+    /// The parameters of the second, third… part, for items that bind several (`LibraryItem.parameterCount`).
+    /// Missing ones follow `parameter` in index order.
+    var moreParameters: [Int] = []
+
+    /// The parameter of part `n` (0 = `parameter`).
+    func parameter(forPart n: Int) -> Int? {
+        guard n > 0 else { return parameter }
+        if moreParameters.indices.contains(n - 1) { return moreParameters[n - 1] }
+        return parameter.map { $0 + n }
+    }
 }
 
 nonisolated struct GeneratedComponent: Sendable {
@@ -112,6 +122,8 @@ nonisolated struct LibraryItem: Identifiable, Sendable {
     var segments: Int? = nil
     /// Needs a parameter to bind to.
     var bindsParameter = true
+    /// How many parameters it binds, one per part (a button bank's buttons).
+    var parameterCount = 1
     let make: @Sendable (Theme, LibraryOptions) -> GeneratedComponent?
     let preview: @Sendable (Theme) -> CGImage?
 }
@@ -334,7 +346,7 @@ nonisolated enum ComponentLibrary {
                     }
                 })
         }
-        return [toggle] + ButtonShape.allCases.map(shapedToggle) + [radio(2), radio(3), radio(4)]
+        return [toggle] + ButtonShape.allCases.map(shapedToggle) + [radio(2), radio(3), radio(4), buttonBank, radioBank]
     }
 
     /// An on/off button drawn in one of the `ButtonShape`s, laid out like the lamp toggle.

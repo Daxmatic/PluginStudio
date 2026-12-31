@@ -332,7 +332,7 @@ struct CanvasView: View {
         guard let id = ids.first, let item = ComponentLibrary.items.first(where: { $0.id == id }) else { return false }
         var options = LibraryOptions()
         options.origin = CGPoint(x: max(0, (location.x / zoom - 48).rounded()), y: max(0, (location.y / zoom - 48).rounded()))
-        if item.bindsParameter { options.parameter = skin.nextFreeParameter() }
+        if item.bindsParameter { options.bindFreeParameters(for: item, in: skin) }
         if let p = options.parameter.flatMap({ skin.params.parameter(at: $0) }), p.isChoice, item.segments != nil {
             options.fullNames = p.choices
             if case .fits(let labels) = RadioLabelRule.evaluate(choices: p.choices).outcome { options.captions = labels }

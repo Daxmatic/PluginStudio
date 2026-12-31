@@ -42,6 +42,7 @@ struct NodeInspector: View {
                     .disabled(!editable)
                     .popover(isPresented: $showSwap, arrowEdge: .leading) { SwapPopover(skin: skin, node: node, dismiss: { showSwap = false }) }
             }
+            if node.depth == 0 { MovePageButton(skin: skin, nodes: [node]) }
             if swappable {
                 let like = skin.componentsLike(node).count
                 Button {

@@ -34,6 +34,7 @@ struct MultiInspector: View {
                     }
             }
             createComponentButton
+            MovePageButton(skin: skin, nodes: nodes)
             if components.count > 1 { pagedListButton(components) }
             if !components.isEmpty {
                 Button(action: fitToSlots) {

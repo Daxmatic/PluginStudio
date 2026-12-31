@@ -30,6 +30,24 @@ nonisolated enum AgentLog {
         return candidates.max { $0.1 < $1.1 }?.0
     }
 
+    /// The plugin a run changed, if it did: the working directory when it is a plugin whose design files changed since
+    /// `start`, otherwise the plugin inside it that changed most recently. Nil for a run that only talked.
+    static func changedProject(workingDirectory: URL, since start: Date) -> URL? {
+        let fm = FileManager.default
+        /// When the files that make up a plugin's design last changed (builds do not count).
+        func lastDesignChange(_ url: URL) -> Date? {
+            guard fm.fileExists(atPath: url.appending(path: "plugin.json").path) else { return nil }
+            return ["plugin.json", "ui.json", "params.json", "TUI.json", "skins/TUI.json", "skins/Q-Links.json", "src"].compactMap {
+                try? url.appending(path: $0).resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+            }.max()
+        }
+        let since = start.addingTimeInterval(-1)
+        if let own = lastDesignChange(workingDirectory) { return own >= since ? workingDirectory : nil }
+        let items = (try? fm.contentsOfDirectory(at: workingDirectory, includingPropertiesForKeys: nil)) ?? []
+        return items.compactMap { url in lastDesignChange(url).map { (url, $0) } }
+            .filter { $0.1 >= since }.max { $0.1 < $1.1 }?.0
+    }
+
     /// Markdown for the items of one run.
     static func markdown(_ items: ArraySlice<ChatItem>, date: Date = Date()) -> String {
         var out = "## Run \(ISO8601DateFormatter().string(from: date))\n\n"

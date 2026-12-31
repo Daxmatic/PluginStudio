@@ -327,49 +327,92 @@ struct StudioView: View {
 
 // MARK: - Empty state
 
+/// The Studio with nothing open: the editor's own layout, dimmed, with an empty page and one quiet line to open a
+/// plugin. Starting something new happens on the Agent page; this only says why the panels are empty.
 private struct EmptyStudio: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
+    @AppStorage("studio.componentsWidth") private var componentsWidth = 230.0
+    @AppStorage("studio.layersWidth") private var layersWidth = 240.0
+    @State private var showInspector = true
 
     var body: some View {
-        let projects = model.listProjects()
-        ScrollView {
-            VStack(spacing: 24) {
-                Image("WelcomeArt")
-                    .resizable().frame(width: 112, height: 112)
-                    .clipShape(RoundedRectangle(cornerRadius: 26))
-                    .shadow(color: .black.opacity(0.3), radius: 10, y: 4)
-                    .accessibilityHidden(true)
-                Text("UI Design Studio").font(.largeTitle.bold())
-                Text("Open a plugin project or any skin folder. Existing skins such as AIR Fabric Select open as they are, widgets, images and all.")
-                    .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 520)
-                Button { model.chooseAndOpenProject() } label: { Label("Open Project or Skin Folder…", systemImage: "folder") }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
-                    .help("Choose a plugin project or a finished skin folder to edit")
-                Button { openWindow(id: HelpView.windowID, value: HelpTopic.tutorial.id) } label: { Label("Quick-Start Tutorial", systemImage: "book") }
-                    .buttonStyle(.link)
-                    .help("Open the step-by-step tutorial")
-
-                if !projects.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Your plugin projects").font(.headline)
-                        ForEach(projects, id: \.self) { url in
-                            HStack {
-                                Image(systemName: "shippingbox")
-                                Text(url.lastPathComponent)
-                                Spacer()
-                                Button("Open") { model.openProject(url) }
-                                    .help("Open this project in the Studio")
-                            }
-                            .padding(10)
-                            .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+        HStack(spacing: 0) {
+            EmptyPanel(titles: ["Pages", "Components"])
+                .frame(width: componentsWidth)
+            Divider()
+            EmptyPanel(titles: ["Layers"])
+                .frame(width: layersWidth)
+            Divider()
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 12) {
+                    Text("No plugin open").foregroundStyle(.secondary)
+                    PopoverMenu(title: "Open Recent", systemImage: "clock", keepsButtonStyle: true) { close in
+                        ForEach(model.recentProjects, id: \.self) { url in
+                            PopoverMenuItem(title: url.lastPathComponent) { close(); model.openProject(url) }
                         }
+                        Divider().padding(.vertical, 4)
+                        PopoverMenuItem(title: "Other Folder…") { close(); model.chooseAndOpenProject() }
                     }
-                    .frame(maxWidth: 520)
+                    .help("Open one of the plugins you worked on last")
+                    Button("Open Folder…", systemImage: "folder") { model.chooseAndOpenProject() }
+                        .help("Open any plugin project or skin folder (⌘O)")
                 }
+                .controlSize(.small)
+                .padding(.horizontal, 16).padding(.vertical, 8)
+                Divider()
+                // An empty page in the MPC's proportions, where the plugin's page will be.
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(.separator, style: StrokeStyle(lineWidth: 1, dash: [6, 4]))
+                    .aspectRatio(MPCScreen.tabArea.width / MPCScreen.tabArea.height, contentMode: .fit)
+                    .padding(48)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityHidden(true)
             }
-            .padding(40)
-            .frame(maxWidth: .infinity)
+            .frame(minWidth: 420, maxWidth: .infinity)
         }
+        .inspector(isPresented: $showInspector) {
+            VStack(alignment: .leading, spacing: 0) {
+                FlowTabs()
+                    .padding(12)
+                Divider()
+                Text("Open a plugin to edit it here.")
+                    .font(.callout).foregroundStyle(.tertiary)
+                    .padding(16)
+                Spacer()
+            }
+            .inspectorColumnWidth(min: 320, ideal: 360, max: 560)
+        }
+    }
+}
+
+/// The right-hand panel's tab names, shown but not usable while nothing is open.
+private struct FlowTabs: View {
+    var body: some View {
+        WrappingTabs(spacing: 4) {
+            ForEach(StudioView.RightTab.allCases) { tab in
+                ChipLabel(isSelected: tab == .inspector) { Label(tab.rawValue, systemImage: tab.symbol) }
+            }
+        }
+        .disabled(true)
+        .opacity(0.5)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A left-hand panel with nothing in it: its headings, dimmed.
+private struct EmptyPanel: View {
+    let titles: [String]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(titles, id: \.self) { title in
+                Text(title).font(.headline).foregroundStyle(.tertiary)
+            }
+            Spacer()
+        }
+        .padding(12)
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .background(.background.secondary.opacity(0.5))
+        .accessibilityHidden(true)
     }
 }

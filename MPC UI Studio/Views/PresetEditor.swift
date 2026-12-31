@@ -67,7 +67,7 @@ struct PresetEditor: View {
             } content: { close in
                 ForEach(unset) { p in
                     PopoverMenuItem(title: "\(p.name) (\(p.stringID ?? ""))") {
-                        bank.update(entry.id) { $0.values.append(PresetValue(id: p.stringID ?? "", value: startValue(of: p))) }
+                        bank.update(entry.id) { $0.values.append(PresetValue(id: p.stringID ?? "", value: PresetBank.startValue(of: p))) }
                         close()
                     }
                 }
@@ -75,6 +75,12 @@ struct PresetEditor: View {
             .buttonStyle(.bordered).controlSize(.small)
             .disabled(unset.isEmpty)
             .help("Add a parameter this preset sets. Everything left out keeps the value it starts from")
+            Button { bank.setAllParameters(of: entry.id, params: params) } label: {
+                Label("Set all \(unset.count) others", systemImage: "plus.square.on.square")
+            }
+            .buttonStyle(.bordered).controlSize(.small)
+            .disabled(unset.isEmpty)
+            .help("Add every parameter this preset does not set yet, at the value it starts from, so each one can be tuned here")
         }
     }
 
@@ -87,16 +93,5 @@ struct PresetEditor: View {
                 set: { new in bank.update(entry.id) { e in
                     if let i = e.values.firstIndex(where: { $0.id == id }) { e.values[i].value = new }
                 } })
-    }
-
-    /// A sensible first value: the default, as the parameter's own kind.
-    private func startValue(of p: PluginParameter) -> JSON {
-        if p.isChoice, let first = p.choices.first {
-            let index = Int(p.defaultValue ?? 0)
-            return .string(p.choices.indices.contains(index) ? p.choices[index] : first)
-        }
-        if p.kind == .bool { return .bool((p.defaultValue ?? 0) != 0) }
-        let number = p.defaultValue ?? p.minValue ?? 0
-        return p.kind == .int ? .int(Int(number.rounded())) : .double(number)
     }
 }

@@ -20,6 +20,9 @@ struct PresetsPanel: View {
     @State private var toolOutput: String?
     @State private var working = false
     @State private var saveError: String?
+    /// Where presets imported from the MPC go when their file names carry no folder (kept between launches).
+    @AppStorage("presetImportGroup") private var importGroup = ""
+    @AppStorage("presetImportFolder") private var importFolder = "User"
 
     private var project: URL? { model.pluginProject?.root }
 
@@ -83,7 +86,7 @@ struct PresetsPanel: View {
         let numbers = PresetRules.effectiveNumbers(bank.entries)
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
-                Button { selection = bank.add(after: index(of: selection, in: bank)).id } label: { Label("Add", systemImage: "plus") }
+                Button { addPreset(bank) } label: { Label("Add", systemImage: "plus") }
                 Button {
                     if let entry = bank.entries.first(where: { $0.id == selection }) {
                         selection = bank.add(after: index(of: selection, in: bank), copying: entry).id
@@ -152,6 +155,14 @@ struct PresetsPanel: View {
                 if working { ProgressView().controlSize(.small) }
             }
             .controlSize(.small).disabled(working || !model.toolchain.isReadyForBuilding)
+            HStack(spacing: 6) {
+                Text("Imported presets go in").font(.caption)
+                TextField("Group", text: $importGroup).frame(width: 90)
+                Text("›").foregroundStyle(.secondary)
+                TextField("Folder", text: $importFolder).frame(width: 90)
+            }
+            .textFieldStyle(.roundedBorder).controlSize(.small)
+            .help("For presets whose file name has no group or folder, such as sounds saved on the MPC. A group needs a folder; leave the folder empty to keep them at the top level.")
             if !model.toolchain.isReadyForBuilding {
                 Text("Set up the toolchain first (Setup).").font(.caption).foregroundStyle(.secondary)
             }
@@ -175,6 +186,14 @@ struct PresetsPanel: View {
         guard let at = bank.entries.firstIndex(where: { $0.id == id }) else { return nil }
         let rest = bank.entries.filter { $0.id != id }
         return rest.isEmpty ? nil : rest[min(at, rest.count - 1)].id
+    }
+
+    /// A new preset after the selected one, already setting every parameter at its default, so it can be tuned
+    /// without adding the parameters one by one.
+    private func addPreset(_ bank: PresetBank) {
+        let added = bank.add(after: index(of: selection, in: bank))
+        bank.setAllParameters(of: added.id, params: skin.params)
+        selection = added.id
     }
 
     private func start(_ bank: PresetBank) {
@@ -202,9 +221,11 @@ struct PresetsPanel: View {
         panel.allowsMultipleSelection = true
         panel.message = "Choose preset files (.xpl) saved on the MPC for this plugin"
         guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        let before = bank.entries.count
         Task {
             await run("import", bank: bank, project: project, extra: panel.urls.map(\.path))
             bank.load()
+            if bank.placeImported(from: before, group: importGroup, folder: importFolder) > 0 { save(bank) }
             selection = bank.entries.last?.id
         }
     }

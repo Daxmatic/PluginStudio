@@ -5,6 +5,48 @@ import Testing
 @MainActor
 struct PresetTests {
 
+    @Test func setAllFillsEveryParameterFromTheBaseThenTheDefaults() {
+        let root = FileManager.default.temporaryDirectory.appending(path: "mpcstudio-setall-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        var cutoff = PluginParameter(index: 0, name: "Cutoff", stringID: "cutoff", kind: .float); cutoff.defaultValue = 1200
+        var wave = PluginParameter(index: 1, name: "Wave", stringID: "wave", kind: .choice, choices: ["Sine", "Saw"]); wave.defaultValue = 1
+        let sync = PluginParameter(index: 2, name: "Sync", stringID: "sync", kind: .bool)
+        var octave = PluginParameter(index: 3, name: "Octave", stringID: "oct", kind: .int); octave.defaultValue = 2
+        let params = ParameterTable(parameters: [cutoff, wave, sync, octave])
+        let bank = PresetBank(project: root)
+        bank.entries = [PresetEntry(name: "Init", number: 0, values: [PresetValue(id: "cutoff", value: .double(500))])]
+        let added = bank.add(after: 0)
+        bank.update(added.id) { $0.base = "Init"; $0.values = [PresetValue(id: "oct", value: .int(4))] }
+        #expect(bank.setAllParameters(of: added.id, params: params) == 3)
+        let values = Dictionary(uniqueKeysWithValues: (bank.entries.last?.values ?? []).map { ($0.id, $0.value) })
+        #expect(values["oct"] == .int(4))          // its own value is kept
+        #expect(values["cutoff"] == .double(500))  // from the preset it is based on
+        #expect(values["wave"] == .string("Saw"))  // the default, as the choice's label
+        #expect(values["sync"] == .bool(false))
+        // Nothing left to add the second time.
+        #expect(bank.setAllParameters(of: added.id, params: params) == 0)
+    }
+
+
+    @Test func importedPresetsWithoutAFolderGetTheDefaultOne() {
+        let root = FileManager.default.temporaryDirectory.appending(path: "mpcstudio-import-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let bank = PresetBank(project: root)
+        bank.entries = [PresetEntry(name: "Init", number: 0),
+                        PresetEntry(name: "My Pad"),
+                        PresetEntry(name: "Wobble", group: "A", folder: "Bass")]
+        // Only the presets from the import on, and only those with no folder of their own.
+        #expect(bank.placeImported(from: 1, group: "Live", folder: "My-Sounds") == 1)
+        #expect(bank.entries[0].folder.isEmpty)
+        #expect(bank.entries[1].group == "Live" && bank.entries[1].folder == "My Sounds")
+        #expect(bank.entries[2].group == "A" && bank.entries[2].folder == "Bass")
+        // A group needs a folder: with none, nothing is changed.
+        bank.entries.append(PresetEntry(name: "Keys"))
+        #expect(bank.placeImported(from: 3, group: "Live", folder: "") == 0)
+        #expect(bank.entries[3].group.isEmpty)
+    }
+
+
     private func project() -> URL {
         let url = FileManager.default.temporaryDirectory.appending(path: "presets-\(UUID().uuidString)")
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)

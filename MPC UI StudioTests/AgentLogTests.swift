@@ -34,4 +34,25 @@ struct AgentLogTests {
         #expect(same(AgentLog.projectFolder(workingDirectory: new, since: start), new))
         #expect(AgentLog.projectFolder(workingDirectory: projects, since: start.addingTimeInterval(3600)) == nil)
     }
+
+    @Test func aRunOnlyCountsAsChangingAPluginWhenItsDesignFilesChanged() throws {
+        let projects = try temp(); defer { try? FileManager.default.removeItem(at: projects) }
+        let plugin = projects.appending(path: "Pad")
+        try FileManager.default.createDirectory(at: plugin.appending(path: "skins"), withIntermediateDirectories: true)
+        for name in ["plugin.json", "ui.json", "skins/TUI.json"] {
+            try "{}".write(to: plugin.appending(path: name), atomically: true, encoding: .utf8)
+        }
+        let start = Date()
+        func age(_ name: String, by seconds: TimeInterval) throws {
+            try FileManager.default.setAttributes([.modificationDate: start.addingTimeInterval(seconds)], ofItemAtPath: plugin.appending(path: name).path)
+        }
+        for name in ["plugin.json", "ui.json", "skins/TUI.json"] { try age(name, by: -3600) }
+        func same(_ a: URL?, _ b: URL) -> Bool { a?.resolvingSymlinksInPath().path == b.resolvingSymlinksInPath().path }
+        // A run that only talked leaves the plugin it works in alone.
+        #expect(AgentLog.changedProject(workingDirectory: plugin, since: start) == nil)
+        // The agent rewrote the skin: that plugin changed, whether the run started in it or in the projects folder.
+        try age("skins/TUI.json", by: 5)
+        #expect(same(AgentLog.changedProject(workingDirectory: plugin, since: start), plugin))
+        #expect(same(AgentLog.changedProject(workingDirectory: projects, since: start), plugin))
+    }
 }

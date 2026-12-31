@@ -145,6 +145,16 @@ extension SkinDocument {
         return Array((0..<limit).lazy.filter { !used.contains($0) }.prefix(count))
     }
 
+    /// `count` parameters not yet bound on the current tab, on/off parameters first (a two-way choice counts),
+    /// then any other free ones, each group in index order.
+    func freeParameters(count: Int, preferringOnOff: Bool) -> [Int] {
+        guard preferringOnOff else { return freeParameters(count: count) }
+        let free = freeParameters(count: max(params.parameters.count, 64) + count)
+        let onOff = free.filter { params.parameter(at: $0)?.isOnOff == true }
+        let rest = free.filter { params.parameter(at: $0)?.isOnOff != true }
+        return Array((onOff + rest).prefix(count))
+    }
+
     /// What recolouring the whole skin to `theme` would change.
     func recolourPreview(to theme: Theme) -> SkinRecolour.Result { SkinRecolour.recoloured(tui, to: theme) }
 
@@ -166,5 +176,26 @@ extension SkinDocument {
                 tree.setValue(.string(image), at: base + [.key("image")])
             }
         }
+    }
+}
+
+extension LibraryOptions {
+    /// Bind a new `item` to the first free parameters of the page: one for most items; for a button bank one per
+    /// button, on/off parameters first.
+    mutating func bindFreeParameters(for item: LibraryItem, in skin: SkinDocument) {
+        if item.id == ComponentLibrary.radioBankID {
+            // A free choice of four first, then of three or two; else the next free parameter.
+            let free = skin.freeParameters(count: max(skin.params.parameters.count, 64))
+            let choices = { (n: Int) in free.first { skin.params.parameter(at: $0)?.choices.count == n } }
+            parameter = choices(4) ?? choices(3) ?? choices(2) ?? free.first
+            return
+        }
+        guard item.parameterCount > 1 else {
+            parameter = skin.nextFreeParameter()
+            return
+        }
+        let free = skin.freeParameters(count: item.parameterCount, preferringOnOff: true)
+        parameter = free.first
+        moreParameters = Array(free.dropFirst())
     }
 }

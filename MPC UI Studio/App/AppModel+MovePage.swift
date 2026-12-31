@@ -1,0 +1,28 @@
+//
+//  AppModel+MovePage.swift
+//  MPC UI Studio
+//
+//  Moving the selected components to another page, and telling the user what happened.
+//
+
+import Foundation
+
+extension AppModel {
+
+    func moveToPage(_ nodes: [SceneNode], page: SkinTab, placement: PageMove.Placement) {
+        guard let skin else { return }
+        let label = "\(skin.keyLabel(of: page)) · \(page.name)"
+        switch skin.moveToPage(nodes, to: page, placement: placement) {
+        case .refused(let reason):
+            statusMessage = reason
+        case .moved(let result):
+            var text = "Moved \(result.moved) component\(result.moved == 1 ? "" : "s") to \(label)"
+            if result.copiedFrames { text += "; the page had no Q-Link areas, so it got this page's" }
+            if result.overlaps > 0 { text += "; \(result.overlaps) now sit\(result.overlaps == 1 ? "s" : "") on slots already in use" }
+            if result.qlinkConflicts > 0 {
+                text += "; \(result.qlinkConflicts) Q-Link\(result.qlinkConflicts == 1 ? "" : "s") on that page already edit something else and were left alone"
+            }
+            statusMessage = text
+        }
+    }
+}

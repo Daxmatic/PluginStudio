@@ -26,6 +26,8 @@ struct PluginParameter: Identifiable, Hashable {
     var choices: [String] = []
 
     nonisolated var isChoice: Bool { kind == .choice || choices.count >= 2 }
+    /// A switch: a bool, or a choice of exactly two.
+    nonisolated var isOnOff: Bool { kind == .bool || choices.count == 2 }
 }
 
 struct ParameterTable {
