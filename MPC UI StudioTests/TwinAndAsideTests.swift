@@ -104,4 +104,31 @@ struct TwinAndAsideTests {
         skin.undo()
         #expect(slot(of: 0, in: skin) == SlotGrid.Area(columns: 0...0, rows: 0...0))
     }
+
+    @Test func componentsFromOtherPagesComeToTheFreeSlotsHereInOneStep() throws {
+        // Page 1 has Cutoff (top-left) and Reso; a sub-page gets Glide; then a fresh sub-page to gather on.
+        let (skin, folder) = try skin(names: ["Cutoff", "Reso", "Glide"], at: [(0, 0), (0, 1), (1, 0)])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        skin.addSubPage(toFunctionKey: 0, named: "Two")
+        let two = try #require(skin.currentTab)
+        skin.currentTabIndex = 0
+        let first = try #require(skin.currentTab)
+        let glide = try #require(skin.slotBlocks(on: first).first { $0.parameter == 2 })
+        _ = skin.moveToPage(glide.nodes, to: two, placement: .samePlace)
+        skin.addSubPage(toFunctionKey: 0, named: "Fresh")
+        let fresh = try #require(skin.currentTab)
+
+        let pageOne = try #require(skin.tabs.first { $0.fnKeySubIndex == 0 })
+        let pageTwo = try #require(skin.tabs.first { $0.fnKeySubIndex == 1 })
+        let reso = try #require(skin.slotBlocks(on: pageOne).first { $0.parameter == 1 })
+        let glideNow = try #require(skin.slotBlocks(on: pageTwo).first { $0.parameter == 2 })
+        let undoBefore = skin.undoMark
+        let result = skin.bringToCurrentPage([(pageOne.index, reso.nodes.map(\.id)), (pageTwo.index, glideNow.nodes.map(\.id))])
+        #expect(result.moved == 2 && result.problems.isEmpty)
+        #expect(skin.currentTab?.index == fresh.index)
+        let here = try #require(skin.currentTab)
+        #expect(Set(skin.slotBlocks(on: here).compactMap(\.parameter)) == [1, 2])
+        #expect(skin.undoMark == undoBefore + 1)
+    }
 }
+

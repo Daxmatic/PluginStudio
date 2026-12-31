@@ -144,6 +144,7 @@ struct ComponentsPanel: View {
 struct LayersPanel: View {
     let skin: SkinDocument
     @State private var sort = LayerSort.paintOrder
+    @AppStorage("layersAllPages") private var allPages = false
 
     /// How the list is ordered. Only the list changes, never the paint order of the skin.
     enum LayerSort: String, CaseIterable, Identifiable {
@@ -191,13 +192,24 @@ struct LayersPanel: View {
                     .disabled(skin.hiddenIDs.isEmpty)
                     .help("Show every hidden layer again")
             }
-            Picker("Sort layers", selection: $sort) {
-                ForEach(LayerSort.allCases) { Text($0.rawValue).tag($0) }
+            Picker("Show", selection: $allPages) {
+                Text("This page").tag(false)
+                Text("All pages").tag(true)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .help("Sort the list by paint order, by name or by parameter number")
-            if let tab = skin.currentTab {
+            .help("The layers of this page, or the components of every page, to bring some of them here")
+            if !allPages {
+                Picker("Sort layers", selection: $sort) {
+                    ForEach(LayerSort.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .help("Sort the list by paint order, by name or by parameter number")
+            }
+            if allPages {
+                AllPagesLayers(skin: skin)
+            } else if let tab = skin.currentTab {
                 List(selection: Binding(get: { skin.selection }, set: { skin.selection = skin.selection(after: $0, from: skin.selection) })) {
                     ForEach(ordered(tab.nodes)) { node in
                         row(node).tag(node.id)

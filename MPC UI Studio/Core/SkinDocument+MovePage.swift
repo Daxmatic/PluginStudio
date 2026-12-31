@@ -195,3 +195,29 @@ extension SkinDocument {
         return .moved(result)
     }
 }
+
+extension SkinDocument {
+
+    /// Bring components from other pages (by page index, their entry ids) to the first free slots of the current page,
+    /// with their Q-Links, as one undo step. Returns how many came and the reasons any could not.
+    func bringToCurrentPage(_ picks: [(tab: Int, nodeIDs: [String])]) -> (moved: Int, problems: [String]) {
+        guard isEditable, let here = currentTab else { return (0, ["This skin can't be edited"]) }
+        let home = here.index
+        let mark = undoMark
+        var moved = 0
+        var problems: [String] = []
+        for pick in picks.sorted(by: { $0.tab < $1.tab }) where pick.tab != home && tabs.indices.contains(pick.tab) {
+            currentTabIndex = pick.tab
+            let ids = Set(pick.nodeIDs)
+            let nodes = currentTab?.nodes.filter { ids.contains($0.id) } ?? []
+            guard tabs.indices.contains(home) else { break }
+            switch moveToPage(nodes, to: tabs[home], placement: .firstFreeSlots, moveAside: false) {
+            case .moved(let result): moved += result.moved
+            case .refused(let reason): problems.append(reason)
+            }
+        }
+        currentTabIndex = home
+        collapseUndo(since: mark)
+        return (moved, problems)
+    }
+}

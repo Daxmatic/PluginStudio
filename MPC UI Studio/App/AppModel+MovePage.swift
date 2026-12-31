@@ -27,3 +27,14 @@ extension AppModel {
         }
     }
 }
+
+extension AppModel {
+
+    func bringToCurrentPage(_ picks: [(tab: Int, nodeIDs: [String])]) {
+        guard let skin else { return }
+        let result = skin.bringToCurrentPage(picks)
+        var text = "Brought \(result.moved) component\(result.moved == 1 ? "" : "s") to this page"
+        if let problem = result.problems.first { text += "; \(problem)" }
+        statusMessage = text
+    }
+}
