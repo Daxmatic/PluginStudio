@@ -108,6 +108,12 @@ final class BuildRunner {
         didSet { UserDefaults.standard.set(installAddress, forKey: "install.address") }
     }
 
+    /// The drive Install puts the plugin on: its name, mount point or number as the SDK installer lists them
+    /// (Drives…). Empty: the installer's choice, the internal storage.
+    var installDrive: String = UserDefaults.standard.string(forKey: "install.drive") ?? "" {
+        didSet { UserDefaults.standard.set(installDrive, forKey: "install.drive") }
+    }
+
     /// The address typed for Install, else the host part of the SSH login ("root@192.168.1.40" → 192.168.1.40).
     var installTarget: String {
         let typed = installAddress.trimmingCharacters(in: .whitespaces)
@@ -349,7 +355,8 @@ final class BuildRunner {
         installLog = ["Installing on \(device.name)…"]
         let (stream, handle) = ProcessRunner.start(
             executable: tc.pythonPath,
-            arguments: ["tools/mpc_remote.py", "--address", device.address] + userArguments + ["--yes", "add", project.path],
+            arguments: ["tools/mpc_remote.py", "--address", device.address] + userArguments + driveArguments
+                + ["--yes", "add", project.path],
             directory: tc.builderSDKURL, environment: tc.childEnvironment)
         currentHandle = handle
         for await event in stream {
@@ -359,6 +366,34 @@ final class BuildRunner {
             }
         }
         currentHandle = nil
+    }
+
+    /// List the MPC's drives with the SDK installer, in the install log, so one can be named for Install.
+    func listDrives(on address: String, _ tc: ToolchainConfig) async {
+        guard !isInstalling, !address.isEmpty else { return }
+        isInstalling = true
+        defer { isInstalling = false }
+        installLog = ["Drives on \(address):"]
+        let (stream, handle) = ProcessRunner.start(
+            executable: tc.pythonPath,
+            arguments: ["tools/mpc_remote.py", "--address", address] + userArguments + ["--no-color", "drives"],
+            directory: tc.builderSDKURL, environment: tc.childEnvironment)
+        currentHandle = handle
+        for await event in stream {
+            switch event {
+            case .stdout(let line), .stderr(let line): installLog.append(line)
+            case .exit(let code):
+                installLog.append(code == 0 ? "Type a drive's name (or its number) in the Drive field to install there."
+                                            : "Could not list the drives (exit \(code)).")
+            }
+        }
+        currentHandle = nil
+    }
+
+    /// The chosen drive for mpc_remote.py; none lets it pick the internal storage.
+    var driveArguments: [String] {
+        let drive = installDrive.trimmingCharacters(in: .whitespaces)
+        return drive.isEmpty ? [] : ["--drive", drive]
     }
 
     /// The SSH login's user for mpc_remote.py, when it is not its default (root).

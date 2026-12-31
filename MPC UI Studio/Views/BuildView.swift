@@ -81,7 +81,7 @@ struct BuildView: View {
                 Button("Cancel", role: .cancel) { pendingInstall = nil }
             }
         } message: {
-            Text("This copies \(runner.project?.lastPathComponent ?? "the plugin") into the VST2 Plugins folder on that MPC. Nothing else on the device is changed.")
+            Text("This copies \(runner.project?.lastPathComponent ?? "the plugin") into the VST2 Plugins folder on \(runner.installDrive.trimmingCharacters(in: .whitespaces).isEmpty ? "that MPC's internal storage" : "the drive \u{201C}\(runner.installDrive.trimmingCharacters(in: .whitespaces))\u{201D} of that MPC"). Nothing else on the device is changed.")
         }
     }
 
@@ -232,7 +232,9 @@ struct BuildView: View {
                 }
             }
 
-            InstallByAddressRow(runner: runner, canInstall: hasBuildOutput) { pendingInstall = $0 }
+            InstallByAddressRow(runner: runner, canInstall: hasBuildOutput,
+                                listDrives: { address in Task { await runner.listDrives(on: address, model.toolchain) } },
+                                install: { pendingInstall = $0 })
 
             ForEach(runner.devices) { device in
                 HStack {
