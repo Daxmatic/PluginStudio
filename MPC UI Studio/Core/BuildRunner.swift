@@ -186,7 +186,12 @@ final class BuildRunner {
         currentHandle = nil
         // host_sim reports FAIL lines but may still exit 0; treat them as failures.
         let reportedFailure = kind == .test && steps[i].log.contains { $0.contains("FAIL") }
-        let passed = status == 0 && !reportedFailure
+        var passed = status == 0 && !reportedFailure
+        if kind == .validate, !passed, mpcTarget != .all,
+           StaleBuilds.onlyUnbuiltKindMissing(in: steps[i].log, unbuilt: mpcTarget == .arm64 ? "file32" : "file64") {
+            passed = true
+            steps[i].log.append("Plugin Studio: this build is for \(mpcTarget.title) MPCs, so plugin.json has no \(mpcTarget == .arm64 ? "file32" : "file64") on purpose. That is the only error: everything else validated. Build 32-bit and 64-bit for a plugin to share.")
+        }
         steps[i].state = passed ? .passed : .failed
         if kind == .build, passed { fixMenuOverlays(in: project, step: i) }
         if kind == .build, passed, mpcTarget != .all, let output = outputFolder(in: project) {

@@ -35,4 +35,11 @@ nonisolated enum StaleBuilds {
         }
         return removed
     }
+
+    /// True when the validator's only error is the missing plugin.json key of the kind of MPC not built this time
+    /// (validate.py wants both; the installer wants no key for a library that isn't there).
+    static func onlyUnbuiltKindMissing(in log: [String], unbuilt key: String) -> Bool {
+        let errors = log.filter { $0.hasPrefix("ERROR") }
+        return errors == ["ERROR  plugin.json is missing required keys: \(key)"]
+    }
 }

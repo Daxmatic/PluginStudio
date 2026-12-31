@@ -173,4 +173,11 @@ struct PluginProjectTests {
         #expect(SSHDeploy.user(of: "pi@mpc.local") == "pi")
         #expect(SSHDeploy.user(of: "mpc.local") == nil)
     }
+
+    @Test func validatingAOneKindBuildOnlyForgivesTheUnbuiltKindsKey() {
+        let only = ["OK     folder name", "ERROR  plugin.json is missing required keys: file32", "1 error, 2 warnings"]
+        #expect(StaleBuilds.onlyUnbuiltKindMissing(in: only, unbuilt: "file32"))
+        #expect(!StaleBuilds.onlyUnbuiltKindMissing(in: only, unbuilt: "file64"))
+        #expect(!StaleBuilds.onlyUnbuiltKindMissing(in: only + ["ERROR  TUI.json: something else"], unbuilt: "file32"))
+    }
 }
