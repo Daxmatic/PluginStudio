@@ -60,6 +60,10 @@ Get the latest `Plugin-Studio-<version>.dmg` from **[Releases](https://github.co
 - **New in 1.2: Presets tab.** Write the plugin's factory presets, check them against the MPC's rules and the plugin, and import presets saved on the MPC. Not yet tried on a real MPC.
 - **New in 1.2: Q-Link focus areas on the canvas.** Drag, resize and nudge up to four areas, components fit them on their own, Rebuild rectangles makes equal frames (on every page at once if you like), and several areas move and resize together.
 - **New in 1.2: selecting and arranging.** Drag a rubber band over empty canvas to select, align and distribute whole components, and Match size gives shared components the size most of them have. Cards are laid out again by the SDK's rules when they change size, and Checks flags parts outside their card.
+- **New in 1.3: Flat themes and styles.** Six flat themes with a new Flat knob, also available as styles in Library → Styles (This page / All pages), made by the app itself. Not yet tried on a real MPC.
+- **New in 1.3: header bar, tab bar and section panels.** The plugin's name above the Q-Link slots, a tab bar for A/B page pairs, and titled panels behind groups of controls. Not yet tried on a real MPC.
+- **New in 1.3: Browse All Components.** My Components opens short, with Kind and Style chips, and a large window with big pictures to choose from.
+- **New in 1.3: Colour by group, Move to page, Organise by group and Match Twins' Layout** for arranging controls across pages, plus Button and Radio Banks, install on a chosen drive, and a source tree grouped by feature (see ARCHITECTURE.md).
 - **Safe file handling.** Skin files are read and written with key order and duplicate keys preserved, so the MPC reads them exactly as before.
 
 ## More styles

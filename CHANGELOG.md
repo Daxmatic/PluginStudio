@@ -1,6 +1,6 @@
 # Changelog
 
-## Next
+## 1.3
 
 - **Colour by group** (Q-Links panel): every card gets an outline in the colour of the focus area it sits in (red, orange, yellow, green), so the rows or columns of a controller are easy to tell apart on the MPC's screen. The outlines follow the cards when they are moved or fitted, on every page, and stay inside their area. Tried on an MPC Live III with the always-visible Focus widget. Controls sharing one slot, such as a bank's four buttons, get one outline around them all.
 - **Move to page…** (Inspector): move the selected components to another page or sub-page. They go to the first free slots of that page (in reading order, blocks of several slots stay together), to a slot you choose, or stay where they are. Their Q-Link knobs move with them: freed on the old page, set beside the new slot on the new one, and a page without Q-Link areas gets the old page's. One undo step.
