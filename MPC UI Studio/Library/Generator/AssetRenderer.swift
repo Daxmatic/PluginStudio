@@ -18,7 +18,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 nonisolated enum KnobStyle: String, CaseIterable, Identifiable, Sendable {
-    case arc, cap, ring, dial
+    case arc, cap, ring, dial, flat
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -26,6 +26,7 @@ nonisolated enum KnobStyle: String, CaseIterable, Identifiable, Sendable {
         case .cap: "Chunky Cap"
         case .ring: "Halo Ring"
         case .dial: "Knurled Dial"
+        case .flat: "Flat"
         }
     }
 }
@@ -198,6 +199,14 @@ nonisolated enum AssetRenderer {
             strokeArc(radius: ar, from: start, to: end, clockwise: true, width: lw, colour: theme.track)
             valueArc(radius: ar, width: lw)
             cap(radius: ar - lw * 1.7, pointerColour: theme.pointer, pointerWidth: s * 0.055, inner: 0.28, reach: 0.82)
+
+        case .flat:
+            // A thick arc, a gap, and a plain dark cap with a white pointer (the Flat themes).
+            let lw = s * 0.095
+            let ar = outer - lw / 2
+            strokeArc(radius: ar, from: start, to: end, clockwise: true, width: lw, colour: theme.track)
+            valueArc(radius: ar, width: lw)
+            cap(radius: ar - lw * 1.55, pointerColour: theme.pointer, pointerWidth: s * 0.045, inner: 0.12, reach: 0.8)
 
         case .cap:
             // Dotted scale around a big, chunky cap with an accent notch.

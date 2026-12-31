@@ -60,9 +60,9 @@ final class AppModel {
     /// The SDK's ui.json for the open project, when it has one.
     private(set) var layout: LayoutDocument?
     var studioMode: StudioMode = .skin
-    var theme: Theme = .glowOnNight
+    var theme: Theme = Theme.flat[0]
     /// The theme picked in the Library, before any colour edits; edits are measured against it.
-    var themeBase: Theme = .glowOnNight
+    var themeBase: Theme = Theme.flat[0]
     /// The colour field open in the side panel, if any.
     var colourEdit: ColourEdit?
     /// Where the record of generated widgets is kept (tests point it elsewhere).

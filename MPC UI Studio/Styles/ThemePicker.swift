@@ -18,6 +18,7 @@ struct ThemePicker: View {
             HStack(spacing: 8) {
                 Text("Theme").font(.headline)
                 Picker("Theme", selection: themeID) {
+                    Section("Flat") { options(Theme.flat) }
                     Section("Studio") { options(Theme.all) }
                     Section("SDK kits") { options(Theme.sdkKits) }
                     if !styleThemes.isEmpty {
@@ -38,7 +39,7 @@ struct ThemePicker: View {
         Binding(
             get: { model.themeBase.id },
             set: { id in
-                if let theme = (Theme.all + Theme.sdkKits + styleThemes).first(where: { $0.id == id }) { model.theme = theme; model.themeBase = theme }
+                if let theme = (Theme.builtIn + styleThemes).first(where: { $0.id == id }) { model.theme = theme; model.themeBase = theme }
             })
     }
 

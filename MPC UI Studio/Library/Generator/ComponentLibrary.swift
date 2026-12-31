@@ -88,10 +88,16 @@ nonisolated struct LibraryOptions: Sendable {
     var bipolar = false
     var frames = 127
     var knobSize = 96
-    var knobStyle: KnobStyle = .arc
+    var knobStyle: KnobStyle = .flat
     /// The parameters of the second, third… part, for items that bind several (`LibraryItem.parameterCount`).
     /// Missing ones follow `parameter` in index order.
     var moreParameters: [Int] = []
+    /// Header bar, tab bar and section panel texts.
+    var title = ""
+    var subtitle = ""
+    var tabs: [String] = []
+    /// Which tab of a tab bar is lit (0-based).
+    var litTab = 0
 
     /// The parameter of part `n` (0 = `parameter`).
     func parameter(forPart n: Int) -> Int? {
@@ -134,7 +140,7 @@ nonisolated enum ComponentLibrary {
 
     static func slug(_ theme: Theme) -> String { theme.id + "-" + theme.accent.argbString.suffix(6) }
 
-    static let items: [LibraryItem] = knobItems + faderItems + buttonItems + stepperItems + overlayItems + panelItems + textItems + displayItems + screenItems
+    static let items: [LibraryItem] = knobItems + faderItems + buttonItems + stepperItems + overlayItems + panelItems + textItems + displayItems + screenItems + layoutItems
 
     static func items(in category: LibraryCategory) -> [LibraryItem] { items.filter { $0.category == category } }
 
@@ -144,7 +150,7 @@ nonisolated enum ComponentLibrary {
         KnobStyle.allCases.map { style in
             LibraryItem(
                 id: "knob-\(style.rawValue)", title: style.title,
-                subtitle: "Film-strip knob, \(style == .arc ? "the all-rounder" : style == .cap ? "big and tactile" : style == .ring ? "minimal halo" : "tick scale and knurling")",
+                subtitle: "Film-strip knob, \(style == .arc ? "the all-rounder" : style == .cap ? "big and tactile" : style == .ring ? "minimal halo" : style == .flat ? "thick arc, plain cap" : "tick scale and knurling")",
                 category: .knobs, symbol: "dial.medium",
                 make: { theme, options in
                     let size = options.knobSize

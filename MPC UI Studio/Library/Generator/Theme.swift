@@ -166,6 +166,41 @@ nonisolated struct Theme: Identifiable, Hashable, Sendable {
 
     static let all: [Theme] = [.inkOnPaper, .glowOnNight]
 
+    /// Flat: plain panels, dark caps with a white pointer and a thick accent arc, no glow. After the SDK's desktop
+    /// window look (gui_builder.py). One page colour each; the controls follow it.
+    static let flat: [Theme] = [
+        flatTheme("navy", "Flat Navy", "Cool navy, cyan accent", page: 0x101820, panel: 0x192A35, edge: 0x315063,
+                  track: 0x33444F, accent: 0x39D5FF, text: 0xFFFFFF, muted: 0xB4C6CF, cap: 0x1E2328),
+        flatTheme("graphite", "Flat Graphite", "Neutral graphite, amber accent", page: 0x141517, panel: 0x202226, edge: 0x34373D,
+                  track: 0x3A3D44, accent: 0xFFA21A, text: 0xF4F4F5, muted: 0xB8BBC2, cap: 0x1C1D20),
+        flatTheme("ember", "Flat Ember", "Warm dark brown, orange accent", page: 0x1A1311, panel: 0x27201C, edge: 0x47362F,
+                  track: 0x43352E, accent: 0xFF6A3D, text: 0xFFF6F0, muted: 0xD2BDB2, cap: 0x211A17),
+        flatTheme("moss", "Flat Moss", "Deep green, mint accent", page: 0x0F1714, panel: 0x18241F, edge: 0x2E4339,
+                  track: 0x30423A, accent: 0x7EE08A, text: 0xF2FAF4, muted: 0xB3C8BC, cap: 0x1A221E),
+        flatTheme("plum", "Flat Plum", "Dark violet, lilac accent", page: 0x151221, panel: 0x211B31, edge: 0x3B3155,
+                  track: 0x393050, accent: 0xC38BFF, text: 0xF7F3FF, muted: 0xC2B8D8, cap: 0x1D1829),
+        flatTheme("paper", "Flat Paper", "Light grey page, dark knobs, blue accent", page: 0xEEF0F3, panel: 0xFFFFFF, edge: 0xCDD3DA,
+                  track: 0xD3D8DF, accent: 0x1F7FE0, text: 0x15191E, muted: 0x555E69, cap: 0x2A2F35, isDark: false)
+    ]
+
+    private static func flatTheme(_ id: String, _ name: String, _ tagline: String, page: UInt32, panel: UInt32, edge: UInt32,
+                                  track: UInt32, accent: UInt32, text: UInt32, muted: UInt32, cap: UInt32,
+                                  isDark: Bool = true) -> Theme {
+        let capColour = RGBA(cap)
+        return Theme(id: "flat-\(id)", name: name, tagline: tagline, isDark: isDark,
+                     page: RGBA(page), panel: RGBA(panel), panelEdge: RGBA(edge), track: RGBA(track),
+                     accent: RGBA(accent), text: RGBA(text), textMuted: RGBA(muted),
+                     capTop: capColour.mixed(with: RGBA(0xFFFFFF), 0.07), capBottom: capColour,
+                     capEdge: capColour.mixed(with: RGBA(0x000000), 0.4),
+                     pointer: RGBA(0xFFFFFF), shadow: RGBA(0x000000, alpha: isDark ? 0.45 : 0.25))
+    }
+
+    /// True for the flat family, whose knobs look best in the Flat style.
+    var isFlat: Bool { id.hasPrefix("flat-") }
+
+    /// Every theme built into the app, for finding one by id.
+    static var builtIn: [Theme] { all + flat + sdkKits }
+
     /// The SDK's official UI kits (tools/make_ui_kit.py): the same dark greys, one accent each.
     static let sdkKits: [Theme] = [
         ("mpc-red", "MPC Red", 0xD31145), ("amber", "Amber", 0xFFA21A), ("cyan", "Cyan", 0x19C6E0),

@@ -21,7 +21,11 @@ struct LibraryView: View {
     @State private var captions = ["Sin", "Saw", "Sqr", "Pul"]
     @State private var bipolar = false
     @State private var knobSize = 96
-    @State private var knobStyle: KnobStyle = .arc
+    @State private var knobStyle: KnobStyle = .flat
+    @State private var pieceTitle = ""
+    @State private var pieceSubtitle = ""
+    @State private var tabNames = "A, B"
+    @State private var litTab = 0
 
     private enum Source: String, CaseIterable { case studio = "Studio", styles = "Styles", mine = "My Components" }
     @State private var source: Source = .studio
@@ -58,6 +62,7 @@ struct LibraryView: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 if category == .buttons { captionEditor }
+                if category == .panels { pieceOptions }
 
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 128), spacing: 10)], spacing: 10) {
                     ForEach(ComponentLibrary.items(in: category)) { item in
@@ -96,6 +101,33 @@ struct LibraryView: View {
         .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
     }
 
+    /// The tab names, from the comma-separated field.
+    private var tabs: [String] {
+        let names = tabNames.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        return Array(names.prefix(4))
+    }
+
+    /// Texts for the header bar, tab bar and section panel.
+    private var pieceOptions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            TextField("Title", text: $pieceTitle, prompt: Text(skin.folder.deletingLastPathComponent().lastPathComponent))
+                .help("The header bar's name, or a section panel's title (empty: no title)")
+            TextField("Subtitle", text: $pieceSubtitle, prompt: Text("Header bar only, optional"))
+                .help("A short line on the right of the header bar")
+            TextField("Tabs", text: $tabNames, prompt: Text("A, B"))
+                .help("The tab bar's names, separated by commas: two to four")
+            Picker("Lit tab", selection: $litTab) {
+                ForEach(Array(tabs.enumerated()), id: \.offset) { i, name in Text(name).tag(i) }
+            }
+            .help("The tab of this page. Put the tab bar on each page of the pair with its own tab lit")
+            Text("The header and tab bar go in the strip above the Q-Link slots. A section panel snaps behind the 2 × 2 slots nearest to where you drop it, its title in the gap above.")
+                .font(.caption).foregroundStyle(.secondary)
+        }
+        .textFieldStyle(.roundedBorder)
+        .padding(10)
+        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 10))
+    }
+
     /// Radio captions: at most three characters each, enforced as you type.
     private var captionEditor: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -124,6 +156,11 @@ struct LibraryView: View {
         options.knobSize = knobSize
         options.knobStyle = knobStyle
         options.captions = captions
+        options.title = pieceTitle.isEmpty && item.id == "header-bar"
+            ? skin.folder.deletingLastPathComponent().lastPathComponent : pieceTitle
+        options.subtitle = pieceSubtitle
+        options.tabs = tabs
+        options.litTab = min(litTab, max(tabs.count - 1, 0))
         // Stagger new items so they do not stack exactly.
         let count = skin.currentTab?.nodes.count ?? 0
         options.origin = CGPoint(x: 60 + CGFloat(count % 8) * 28, y: 60 + CGFloat(count % 8) * 28)
