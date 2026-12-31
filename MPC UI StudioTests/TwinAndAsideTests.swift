@@ -171,4 +171,47 @@ struct TwinAndAsideTests {
         let list = GroupOutline.rewritten(made.entries, frames: [frame], settings: GroupOutline.Settings())
         #expect(list.filter(GroupOutline.isOutline).count == 1)
     }
+
+    @Test func aLeadingLetterIsTheTwinMark() {
+        #expect(PageOrganiser.twinKey("A On")?.base == PageOrganiser.twinKey("B On")?.base)
+        // B Pitch 1 is the twin of A Pitch 1, not of B Pitch 2.
+        #expect(PageOrganiser.twinKey("B Pitch 1")?.mark == "B")
+        #expect(PageOrganiser.twinKey("B Pitch 1")?.base == PageOrganiser.twinKey("A Pitch 1")?.base)
+        #expect(PageOrganiser.twinKey("B Pitch 1")?.base != PageOrganiser.twinKey("B Pitch 2")?.base)
+    }
+
+    @Test func twinSectionsInTwoAreasOfOnePageGetTheSameLayout() throws {
+        // A in the left area, B in the right one, laid out differently, with B Algorithm stray in A's area.
+        let names = ["A On", "A Mix", "B Algorithm", "A Pitch 1", "A Algorithm", "A Time", "A Feedback", "A Pitch 2",
+                     "B On", "B Pitch 1", "B Time", "B Feedback", "B Pitch 2", "B Mix"]
+        let slots = [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (2, 1), (3, 0), (3, 1),
+                     (0, 2), (0, 3), (1, 2), (1, 3), (2, 2), (2, 3)]
+        let (skin, folder) = try skin(names: names, at: slots.map { (row: $0.0, column: $0.1) })
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tab = try #require(skin.currentTab)
+        skin.setQLinkFrames([CGRect(x: 13, y: 35, width: 618, height: 579), CGRect(x: 653, y: 35, width: 618, height: 579)], for: tab)
+        let match = try #require(skin.matchTwins())
+        #expect(match.matched == 14 && match.stuck == 0)
+        func at(_ name: String) -> SlotGrid.Area? { names.firstIndex(of: name).flatMap { slot(of: $0, in: skin) } }
+        for name in names where name.hasPrefix("A ") {
+            let a = try #require(at(name))
+            let b = try #require(at("B" + name.dropFirst()))
+            #expect(b.columns.lowerBound == a.columns.lowerBound + 2 && b.rows == a.rows, "\(name)")
+        }
+    }
+
+    @Test func choosingAParameterForAQLinkMovesItsControlBesideTheKnob() throws {
+        let (skin, folder) = try skin(names: ["Cutoff", "Reso"], at: [(0, 0), (2, 3)])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let tab = try #require(skin.currentTab)
+        let before = skin.undoMark
+        // Q-Link 13 is beside the top-left slot, where Cutoff is: Reso goes there and Cutoff to Reso's old slot.
+        #expect(skin.assignQLink(13, to: 1, for: tab, moving: true))
+        #expect(slot(of: 1, in: skin) == SlotGrid.Area(columns: 0...0, rows: 0...0))
+        #expect(slot(of: 0, in: skin) == SlotGrid.Area(columns: 3...3, rows: 2...2))
+        let now = try #require(skin.currentTab)
+        let links = try #require(skin.qlinkAssignments(for: now))
+        #expect(links[12] == 1)
+        #expect(skin.undoMark == before + 1)
+    }
 }

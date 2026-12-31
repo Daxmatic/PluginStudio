@@ -134,12 +134,13 @@ nonisolated enum PageOrganiser {
         return Plan(placements: packer.placements, bands: packer.bands)
     }
 
-    /// Words a twin differs in: a single letter or digit after the first word ("Osc A Pitch", "Env 2 Attack").
+    /// Words a twin differs in: the first single letter or digit word ("Osc A Pitch", "Env 2 Attack", "B Pitch 1": B,
+    /// so that B Pitch 1 is the twin of A Pitch 1, not of B Pitch 2).
     /// Returns the name with that word blanked ("Osc • Pitch") and the word, or nil.
     static func twinKey(_ name: String) -> (base: String, mark: String)? {
         let words = name.split(separator: " ").map(String.init)
         guard words.count >= 2 else { return nil }
-        for i in 1..<words.count where words[i].count == 1 && (words[i].first?.isNumber == true || words[i].first?.isUppercase == true) {
+        for i in words.indices where words[i].count == 1 && (words[i].first?.isNumber == true || words[i].first?.isUppercase == true) {
             var base = words
             base[i] = "•"
             return (base.joined(separator: " ").lowercased(), words[i])

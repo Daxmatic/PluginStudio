@@ -10,6 +10,7 @@ import SwiftUI
 
 struct QLinksPanel: View {
     let skin: SkinDocument
+    @AppStorage("qlinksMoveComponents") private var componentsFollow = true
 
     private var tab: SkinTab? { skin.currentTab }
 
@@ -72,6 +73,10 @@ struct QLinksPanel: View {
 
         GroupColourSection(skin: skin)
 
+        Toggle("Choosing a parameter moves its control beside the knob", isOn: $componentsFollow)
+            .disabled(!skin.isEditable)
+            .help("Pick a parameter for a Q-Link below and its control moves to the slot next to that knob; what was there trades places with it")
+
         let values = assignments ?? Array(repeating: -1, count: 16)
         VStack(spacing: 6) {
             ForEach(QLinks.physicalRows, id: \.self) { row in
@@ -105,7 +110,7 @@ struct QLinksPanel: View {
                 Divider().padding(.vertical, 3)
                 ForEach(skin.params.parameters) { p in
                     PopoverMenuItem(title: "\(p.index): \(p.name)", isChecked: p.index == value) {
-                        close(); skin.setQLink(n, to: p.index, for: tab)
+                        close(); skin.assignQLink(n, to: p.index, for: tab, moving: componentsFollow)
                     }
                 }
             }

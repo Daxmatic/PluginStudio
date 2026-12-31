@@ -16,7 +16,7 @@ struct MatchTwinsButton: View {
         Button("Match Twins’ Layout", systemImage: "rectangle.on.rectangle", action: model.matchTwins)
             .disabled(!skin.isEditable || count == 0)
             .help(count == 0
-                  ? "Nothing on this page has a twin on another page (Osc B Pitch and Osc A Pitch, Env 1 and Env 2)"
-                  : "Put the \(count) component\(count == 1 ? "" : "s") with a twin on another page in the same slots as \(count == 1 ? "its twin" : "their twins"), so this page reads like that one")
+                  ? "Nothing here has a twin (A Pitch and B Pitch, Env 1 and Env 2) in another Q-Link area or on another page"
+                  : "Lay out each twin section the same way: B in its Q-Link area as A is in its own (or as its twins are on another page), so the same knob edits the same control")
     }
 }
