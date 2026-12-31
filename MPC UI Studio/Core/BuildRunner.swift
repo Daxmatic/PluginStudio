@@ -178,6 +178,12 @@ final class BuildRunner {
         let passed = status == 0 && !reportedFailure
         steps[i].state = passed ? .passed : .failed
         if kind == .build, passed { fixMenuOverlays(in: project, step: i) }
+        if kind == .build, passed, mpcTarget != .all, let output = outputFolder(in: project) {
+            let kept = mpcTarget == .arm64 ? "file64" : "file32"
+            for file in StaleBuilds.removeMPCBuilds(otherThan: kept, in: output) {
+                steps[i].log.append("Plugin Studio: removed \(file) from an earlier build; it was not built this time and would not match this one.")
+            }
+        }
         if kind == .preview { loadPreviews(project) }
         return passed
     }
@@ -409,16 +415,23 @@ nonisolated enum SSHDeploy {
     /// Arguments for `/bin/sh`: pack the folder with tar, send it through ssh and unpack it there.
     /// Every value is passed as its own argument, never pasted into the script, so names with spaces are safe.
     /// The Finder's `.DS_Store` files and the `._*` AppleDouble files (resource forks, which drives formatted for
-    /// Windows keep as real files) are left out, and any an earlier install left in the plugin's folder are removed.
+    /// Windows keep as real files) are left out. The new folder replaces the old one whole.
     static func arguments(parent: String, name: String, login: String, folder: String) -> [String] {
         let script = """
         set -o pipefail
         tar -C "$1" --exclude '.DS_Store' --exclude '._*' -cf - "$2" \
           | ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new -- "$3" "$4"
         """
-        let installed = shellQuote(folder.hasSuffix("/") ? folder + name : folder + "/" + name)
-        let remote = "mkdir -p \(shellQuote(folder)) && tar -C \(shellQuote(folder)) -xf - && "
-            + #"find \#(installed) \( -name .DS_Store -o -name '._*' \) -exec rm -f {} \;"#
+        let base = folder.hasSuffix("/") ? String(folder.dropLast()) : folder
+        let installed = shellQuote(base + "/" + name)
+        let stage = shellQuote(base + "/.plugin-studio-stage")
+        // Unpacked into a staging folder first, then put in place of the old folder, so files an earlier build had
+        // and this one doesn't (a removed library, old skin pictures) don't stay behind. Presets a player saves are
+        // in the MPC's own Plugin Presets folder, not in here.
+        let remote = "set -e; mkdir -p \(shellQuote(base)); rm -rf \(stage); mkdir -p \(stage); tar -C \(stage) -xf -; "
+            + "[ -f \(stage)/\(shellQuote(name))/plugin.json ] || { rm -rf \(stage); echo 'upload incomplete' >&2; exit 3; }; "
+            + "rm -rf \(installed); mv \(stage)/\(shellQuote(name)) \(installed); rm -rf \(stage); "
+            + #"find \#(installed) \( -name .DS_Store -o -name '._*' \) -exec rm -f {} \;; sync"#
         return ["-c", script, "sh", parent, name, login, remote]
     }
 }

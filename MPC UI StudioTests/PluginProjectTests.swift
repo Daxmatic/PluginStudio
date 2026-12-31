@@ -117,4 +117,52 @@ struct PluginProjectTests {
         #expect(!names.contains("DS_Store"))
         #expect(!names.contains("._"))
     }
+
+    /// Runs the real remote half locally: the new folder replaces the old one whole, so leftovers go.
+    @Test func deployingReplacesTheInstalledFolderWhole() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(path: "deploy-replace-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: root) }
+        let source = root.appending(path: "build"), drive = root.appending(path: "VST2 Plugins")
+        try fm.createDirectory(at: source.appending(path: "Demo/VST"), withIntermediateDirectories: true)
+        try fm.createDirectory(at: drive.appending(path: "Demo/VST"), withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: source.appending(path: "Demo/plugin.json"))
+        try Data("new".utf8).write(to: source.appending(path: "Demo/VST/demo-arm64.so"))
+        try Data("old".utf8).write(to: drive.appending(path: "Demo/VST/demo-arm32.so"))
+        try Data("old".utf8).write(to: drive.appending(path: "Demo/VST/demo-arm64.so"))
+        try Data("keep".utf8).write(to: drive.appending(path: "Other.txt"))
+
+        let args = SSHDeploy.arguments(parent: source.path, name: "Demo", login: "x", folder: drive.path)
+        let tar = Process(), shell = Process()
+        tar.executableURL = URL(filePath: "/usr/bin/tar")
+        tar.arguments = ["-C", source.path, "-cf", "-", "Demo"]
+        tar.environment = ["COPYFILE_DISABLE": "1"]
+        shell.executableURL = URL(filePath: "/bin/sh")
+        shell.arguments = ["-c", try #require(args.last)]
+        let pipe = Pipe()
+        tar.standardOutput = pipe
+        shell.standardInput = pipe
+        try tar.run(); try shell.run()
+        tar.waitUntilExit(); shell.waitUntilExit()
+        #expect(shell.terminationStatus == 0)
+        #expect(!fm.fileExists(atPath: drive.appending(path: "Demo/VST/demo-arm32.so").path))
+        #expect(try String(contentsOf: drive.appending(path: "Demo/VST/demo-arm64.so"), encoding: .utf8) == "new")
+        #expect(fm.fileExists(atPath: drive.appending(path: "Other.txt").path))
+        #expect(!fm.fileExists(atPath: drive.appending(path: ".plugin-studio-stage").path))
+    }
+
+    @Test func buildingOneKindOfMPCRemovesTheOtherKindsOldLibrary() throws {
+        let fm = FileManager.default
+        let output = fm.temporaryDirectory.appending(path: "stale-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: output) }
+        try fm.createDirectory(at: output.appending(path: "VST"), withIntermediateDirectories: true)
+        try Data(#"{"name": "Demo", "file32": "VST/demo-arm32.so", "file64": "VST/demo-arm64.so"}"#.utf8)
+            .write(to: output.appending(path: "plugin.json"))
+        for file in ["VST/demo-arm32.so", "VST/demo-arm64.so"] { try Data("x".utf8).write(to: output.appending(path: file)) }
+        #expect(StaleBuilds.removeMPCBuilds(otherThan: "file64", in: output) == ["VST/demo-arm32.so"])
+        #expect(!fm.fileExists(atPath: output.appending(path: "VST/demo-arm32.so").path))
+        #expect(fm.fileExists(atPath: output.appending(path: "VST/demo-arm64.so").path))
+        let manifest = try JSONParser.parse(Data(contentsOf: output.appending(path: "plugin.json")))
+        #expect(manifest["file32"] == nil && manifest["file64"]?.stringValue == "VST/demo-arm64.so")
+    }
 }
