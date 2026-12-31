@@ -98,7 +98,7 @@ extension SkinDocument {
     }
 
     /// The slots a Q-Link area frames: every slot whose middle is inside it.
-    static func region(of frame: CGRect) -> SlotGrid.Area? {
+    nonisolated static func region(of frame: CGRect) -> SlotGrid.Area? {
         let size = SlotGrid.slotSize
         let columns = QLinks.slotX.indices.filter { frame.contains(CGPoint(x: QLinks.slotX[$0] + size.width / 2, y: frame.midY)) }
         let rows = QLinks.slotY.indices.filter { frame.contains(CGPoint(x: frame.midX, y: QLinks.slotY[$0] + size.height / 2)) }
@@ -152,7 +152,7 @@ extension SkinDocument {
     }
 
     /// A before B, 1 before 2; digits before letters.
-    private static func markOrder(_ a: String, _ b: String) -> Bool {
+    private nonisolated static func markOrder(_ a: String, _ b: String) -> Bool {
         a.localizedStandardCompare(b) == .orderedAscending
     }
 }
