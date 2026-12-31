@@ -123,6 +123,9 @@ final class AgentSession {
     /// The log file the last finished run was written to.
     private(set) var lastLogURL: URL?
 
+    /// Called when a run has finished and changed a plugin, with that plugin's folder (the Studio loads it).
+    @ObservationIgnored var onProjectChanged: ((URL) -> Void)?
+
     var engine: any AgentEngine = ClaudeCLIEngine()
     /// Engine choice, model and API key (Keychain).
     let settings = AgentSettings()
@@ -208,6 +211,7 @@ final class AgentSession {
         isRunning = false
         cancelCurrent = nil
         writeLog()
+        if let folder = AgentLog.changedProject(workingDirectory: workingDirectory, since: runStarted) { onProjectChanged?(folder) }
     }
 
     /// Save this run's conversation as AGENT-LOG.md in the plugin's folder, as memory for later runs.

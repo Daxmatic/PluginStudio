@@ -49,4 +49,42 @@ struct PageGroupingTests {
         doc.undo()
         #expect(doc.pageGroups.first?.pages.map(\.name) == ["Main", "A", "B"])
     }
+
+    @Test func deletingAPageClosesTheGapAndTakesItsQLinksAlong() throws {
+        let doc = skin()                                         // F1 Main, F2 Edit, F3 Seq
+        let edit = try #require(doc.tabs.first { $0.name == "Edit" })
+        let seq = try #require(doc.tabs.first { $0.name == "Seq" })
+        doc.setQLink(3, to: 42, for: edit)
+        doc.setQLink(5, to: 7, for: seq)
+        let before = doc.undoMark
+
+        doc.deletePage(edit)
+
+        #expect(doc.tabs.map(\.name) == ["Main", "Seq"])
+        let moved = try #require(doc.tabs.first { $0.name == "Seq" })
+        #expect(doc.keyLabel(of: moved) == "F2")                // moved up into the free key
+        #expect(doc.qlinkAssignments(for: moved)?[4] == 7)      // with its own Q-Links, not Edit's
+        #expect(doc.undoMark == before + 1)
+        doc.undo()
+        #expect(doc.tabs.map(\.name) == ["Main", "Edit", "Seq"])
+    }
+
+    @Test func deletingAMainPageMakesItsFirstSubPageTheMainPage() throws {
+        let doc = skin()
+        doc.addSubPage(toFunctionKey: 0, named: "A")
+        doc.addSubPage(toFunctionKey: 0, named: "B")
+        let main = try #require(doc.tabs.first { $0.name == "Main" })
+        doc.deletePage(main)
+        #expect(doc.pageGroups.first?.pages.map(\.name) == ["A", "B"])
+        let a = try #require(doc.tabs.first { $0.name == "A" })
+        #expect(doc.keyLabel(of: a) == "F1")
+    }
+
+    @Test func theLastPageCannotBeDeleted() throws {
+        let doc = SkinDocument.blank(in: FileManager.default.temporaryDirectory.appending(path: "mpcstudio-one-\(UUID().uuidString)"), tabName: "Only")
+        let only = try #require(doc.currentTab)
+        #expect(!doc.canDeletePage(only))
+        doc.deletePage(only)
+        #expect(doc.tabs.count == 1)
+    }
 }
