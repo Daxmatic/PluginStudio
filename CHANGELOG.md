@@ -19,6 +19,7 @@
 - **Move aside.** Moving components to a page moves what is already on those slots to the first free ones (with their Q-Links) instead of leaving it underneath; switch it off in the Move to page popover. On the canvas, dropping a component on another one's slot snaps it in and the other takes its old place (or the first free slot); hold Option while letting go to drop it freely.
 - **Layers → All pages.** The Layers panel can list the components of every page, by page, with the Q-Link slot each one sits on. Click one, or several with ⌘-click and Shift-click, on other pages and **Bring to this page** moves them, with their Q-Links, to the free slots of the page on the canvas: make a fresh sub-page and gather controls on it to try a new layout. One undo step. **Show** next to a page opens it on the canvas.
 - **Layout** (Q-Links panel → Q-Link areas): ready-made areas for a page: 4 rows, 4 columns, top and bottom halves, left and right halves, or four blocks of 2 × 2. With Fit on, the components move into them.
+- **The build agent makes tempo sync like Akai's Delay Sync.** A synced time or rate is one parameter that reads in ms with sync off and as a note value (1/8, 1/4D…) with sync on, and every section gets its own sync switch. Before, it made a separate Division parameter that appeared in another slot when sync was switched on, while the Q-Link kept editing the hidden time.
 - Fix five compiler warnings.
 
 ## 1.2

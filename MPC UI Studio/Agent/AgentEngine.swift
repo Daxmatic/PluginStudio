@@ -87,6 +87,12 @@ nonisolated enum AgentBrief {
         - Radio-button (segment) labels are at most three displayed characters. Where no clear, unique three-character form \
         exists, or there are five or more options, use a knob with `"overlay": "menu"` instead.
         - Every floatParam, logParam and intParam declares its unit explicitly (pass "" for a genuinely unitless value).
+        - Tempo sync never adds a second parameter for the same job. A synced time or rate is ONE parameter: with sync off it is \
+        set in ms (or Hz), with sync on the same parameter steps through note values (1/4, 1/8 D, 1/16 T...) and shows them \
+        through the framework's `formatValue` override; call `requestDisplayUpdate()` when the sync switch changes. Never a \
+        separate Division parameter shown or hidden by sync: a Q-Link edits one parameter per page, so two parameters for one \
+        job mean controls changing slots and a knob editing the hidden one. Akai's own Delay Sync works this way (one Time knob). \
+        Each section that has a time or rate (engine A, engine B, an LFO) gets its own sync switch, so they stay independent.
         - Every instrument project always ships `browser_images/soundsmode.png` (270x110, the Sounds mode tile) and \
         `browser_images/trackedit.png` (64x64, the Track Edit icon), drawn in the plugin's own look with its name. Create them with \
         the SDK's tools/make_tile.py and re-run it after a restyle so they match the UI. A build is not finished without them.
