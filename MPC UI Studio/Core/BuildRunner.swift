@@ -32,7 +32,7 @@ final class BuildRunner {
         }
         var detail: String {
             switch kind {
-            case .build: "Compile for native, arm32 and arm64 with Zig"
+            case .build: "Compile with Zig for this computer and the MPCs chosen above"
             case .params: "Units, limits, defaults and choices of every parameter"
             case .test: "Run the plugin in the host simulator and render a WAV"
             case .preview: "Render PNG previews of every touch page"
@@ -47,8 +47,48 @@ final class BuildRunner {
         let address: String
     }
 
+    /// Which standalone MPCs to build for. One of the two takes about half the time of both.
+    enum MPCTarget: String, CaseIterable, Identifiable {
+        case all, arm64, arm32
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .all: "32-bit and 64-bit"
+            case .arm64: "64-bit only"
+            case .arm32: "32-bit only"
+            }
+        }
+        var models: String {
+            switch self {
+            case .all: "Every standalone MPC"
+            case .arm64: "MPC Live II, Live III, One+, Key 61, X SE"
+            case .arm32: "MPC Live, X, One (the first models)"
+            }
+        }
+    }
+
+    /// Which computers the desktop build is for: all four, or only the kind this one is.
+    enum DesktopPlatforms: String, CaseIterable, Identifiable {
+        case all, this
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .all: "macOS and Windows"
+            case .this: "This Mac only"
+            }
+        }
+    }
+
     var project: URL?
-    var desktop = false
+    var desktop = UserDefaults.standard.bool(forKey: "buildDesktop") {
+        didSet { UserDefaults.standard.set(desktop, forKey: "buildDesktop") }
+    }
+    var mpcTarget = MPCTarget(rawValue: UserDefaults.standard.string(forKey: "buildMPCTarget") ?? "") ?? .all {
+        didSet { UserDefaults.standard.set(mpcTarget.rawValue, forKey: "buildMPCTarget") }
+    }
+    var desktopPlatforms = DesktopPlatforms(rawValue: UserDefaults.standard.string(forKey: "buildDesktopPlatforms") ?? "") ?? .all {
+        didSet { UserDefaults.standard.set(desktopPlatforms.rawValue, forKey: "buildDesktopPlatforms") }
+    }
     private(set) var steps: [Step] = [.init(kind: .build), .init(kind: .params), .init(kind: .test), .init(kind: .preview), .init(kind: .validate)]
     private(set) var isRunning = false
     private(set) var previews: [URL] = []
@@ -191,7 +231,7 @@ final class BuildRunner {
             return nil
         case .build:
             var args = ["tools/build.py", "--toolchain", "zig", "--zig", tc.zigPath]
-            if desktop { args.append("--desktop") }
+            args += Self.targetArguments(mpc: mpcTarget, desktop: desktop, platforms: desktopPlatforms)
             args.append(project.path)
             return (python, args)
         case .test:
@@ -203,6 +243,18 @@ final class BuildRunner {
         case .validate:
             return (python, ["tools/validate.py", project.path])
         }
+    }
+
+    /// The SDK build tool's options for what to build. The native library is always built: the parameter dump,
+    /// the test and the presets need it.
+    nonisolated static func targetArguments(mpc: MPCTarget, desktop: Bool, platforms: DesktopPlatforms) -> [String] {
+        var args: [String] = []
+        if mpc != .all { args += ["--target", mpc.rawValue] }
+        if desktop {
+            args.append("--desktop")
+            if platforms == .this { args += ["--desktop-platforms", "this"] }
+        }
+        return args
     }
 
     private func nativeLibrary(in project: URL) -> URL? {

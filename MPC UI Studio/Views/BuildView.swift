@@ -50,11 +50,9 @@ struct BuildView: View {
                             Button(role: .destructive) { runner.cancel() } label: { Label("Stop", systemImage: "stop.fill") }
                                 .help("Stop the running step")
                         }
-                        Toggle("Also build for the MPC desktop software", isOn: $runner.desktop)
-                            .help("Also build the version for the MPC desktop software")
-                            .toggleStyle(.checkbox)
                         Spacer()
                     }
+                    BuildTargetsRow(runner: runner)
 
                     installSection
 
