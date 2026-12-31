@@ -22,6 +22,22 @@ struct AllPagesLayers: View {
         var nodeIDs: [String]
     }
 
+    /// A line of the list: a page's name, or one of its components.
+    private enum Item: Identifiable {
+        case page(SkinTab)
+        case component(Row)
+        var id: String {
+            switch self {
+            case .page(let tab): "page \(tab.index)"
+            case .component(let row): row.id
+            }
+        }
+    }
+
+    private func items(_ pages: [SkinTab]) -> [Item] {
+        pages.flatMap { page in [Item.page(page)] + rows(of: page).map(Item.component) }
+    }
+
     private func rows(of tab: SkinTab) -> [Row] {
         skin.slotBlocks(on: tab)
             .sorted { ($0.area.rows.lowerBound, $0.area.columns.lowerBound) < ($1.area.rows.lowerBound, $1.area.columns.lowerBound) }
@@ -39,32 +55,25 @@ struct AllPagesLayers: View {
         let all = pages.flatMap(rows(of:))
         let fromOthers = all.filter { picked.contains($0.id) && $0.tab.index != current?.index }
         VStack(alignment: .leading, spacing: 8) {
+            // One flat list: each component is its own row (picked with a click, ⌘ or Shift), each page a header
+            // row that can't be picked. Sections drew a whole page as one row, so nothing could be picked.
             List(selection: $picked) {
-                ForEach(pages) { page in
-                    Section {
-                        ForEach(rows(of: page)) { row in
-                            HStack {
-                                Text(row.title).lineLimit(1)
-                                Spacer()
-                                if let slot = row.slot { Text(slot).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
-                            }
-                            .tag(row.id)
-                        }
-                    } header: {
+                ForEach(items(pages)) { item in
+                    switch item {
+                    case .page(let page):
+                        pageHeader(page, current: current).selectionDisabled()
+                    case .component(let row):
                         HStack {
-                            Text("\(skin.keyLabel(of: page)) · \(page.name)")
-                                .fontWeight(page.index == current?.index ? .bold : .regular)
+                            Text(row.title).lineLimit(1)
                             Spacer()
-                            if page.index != current?.index {
-                                Button("Show") { skin.currentTabIndex = page.index }
-                                    .buttonStyle(.borderless)
-                                    .help("Show this page on the canvas")
-                            }
+                            if let slot = row.slot { Text(slot).font(.caption).foregroundStyle(.secondary).monospacedDigit() }
                         }
+                        .padding(.leading, 8)
+                        .tag(row.id)
                     }
                 }
             }
-            .listStyle(.sidebar)
+            .listStyle(.plain)
             .frame(minHeight: 200)
 
             Button {
@@ -79,6 +88,23 @@ struct AllPagesLayers: View {
             .help("Move the components picked on other pages to the free slots of the page on the canvas, with their Q-Links")
         }
         .onChange(of: skin.currentTabIndex) { picked = [] }
+    }
+
+    private func pageHeader(_ page: SkinTab, current: SkinTab?) -> some View {
+        HStack {
+            Text("\(skin.keyLabel(of: page)) · \(page.name)")
+                .font(.subheadline)
+                .fontWeight(page.index == current?.index ? .bold : .semibold)
+                .foregroundStyle(.secondary)
+            Spacer()
+            if page.index != current?.index {
+                Button("Show") { skin.currentTabIndex = page.index }
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Show this page on the canvas")
+            }
+        }
+        .padding(.top, 6)
     }
 
     private func bring(_ rows: [Row]) {
