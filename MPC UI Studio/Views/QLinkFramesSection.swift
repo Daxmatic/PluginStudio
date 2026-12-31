@@ -58,6 +58,19 @@ struct QLinkFramesSection: View {
                 Toggle("Fit components to the frames", isOn: $autoFit)
                     .toggleStyle(.checkbox).font(.caption)
                     .help("After a frame changes, move and shrink the page's components so each one lies inside its frame")
+                Picker("Layout", selection: Binding<LayoutPreset?>(
+                    get: { LayoutPreset.matching(tab.qlinkBounds) },
+                    set: { preset in
+                        guard let preset else { return }
+                        apply(preset.frames)
+                        skin.frameSelection = []
+                    })) {
+                    if LayoutPreset.matching(tab.qlinkBounds) == nil {
+                        Text("Custom").tag(LayoutPreset?.none)
+                    }
+                    ForEach(LayoutPreset.allCases) { Text($0.title).tag(Optional($0)) }
+                }
+                .help("Ready-made Q-Link areas for the page; with Fit on, the components move into them")
                 HStack {
                     Button("Fit now") { model.fitPageToSlots() }
                         .help("Fit the page's components into the current frames")

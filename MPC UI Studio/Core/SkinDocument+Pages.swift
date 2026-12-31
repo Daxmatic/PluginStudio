@@ -30,7 +30,7 @@ struct PageGroup: Identifiable {
 
 extension SkinDocument {
 
-    private static let tabsPath: JSONPath = [.key("pageData"), .key("tabs")]
+    static let tabsPath: JSONPath = [.key("pageData"), .key("tabs")]
     private static let qMapPath: JSONPath = [.key("Screen Mode Q-Links"), .key("map")]
 
     func key(of tab: SkinTab) -> TabKey { TabKey(fn: tab.fnKeyIndex, sub: tab.fnKeySubIndex) }
@@ -148,7 +148,7 @@ extension SkinDocument {
     }
 
     /// Stable sort of the tab list by function key and sub-tab.
-    private static func sorted(_ list: [JSON]) -> [JSON] {
+    static func sorted(_ list: [JSON]) -> [JSON] {
         list.enumerated().sorted { a, b in
             let ka = keyOf(a.element), kb = keyOf(b.element)
             return ka != kb ? ka < kb : a.offset < b.offset

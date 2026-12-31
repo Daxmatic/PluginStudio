@@ -66,6 +66,8 @@ struct QLinksPanel: View {
 
         QLinkFramesSection(skin: skin, tab: tab, rows: direction.isRows)
 
+        OrganiseButton(skin: skin, rows: direction.isRows)
+
         GroupColourSection(skin: skin)
 
         let values = assignments ?? Array(repeating: -1, count: 16)
