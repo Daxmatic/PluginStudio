@@ -549,3 +549,13 @@ final class ComponentStore {
         return nil
     }
 }
+
+extension ComponentStore {
+    /// The saved components under their kind, kinds in a fixed order.
+    var groupedByKind: [(kind: String, items: [SavedComponent])] {
+        let order = ["Knobs", "Bipolar knobs", "Menu knobs", "Faders", "Vertical sliders", "Horizontal sliders", "Toggles", "Buttons", "Buttons with text", "Radio buttons", "Combo boxes", "Overlays", "Displays", "Text", "Pictures", "Groups", "Other"]
+        let byKind = Dictionary(grouping: components, by: \.kind)
+        return order.compactMap { kind in byKind[kind].map { (kind, $0) } }
+            + byKind.keys.filter { !order.contains($0) }.sorted().map { ($0, byKind[$0] ?? []) }
+    }
+}

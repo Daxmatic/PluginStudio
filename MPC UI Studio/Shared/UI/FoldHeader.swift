@@ -18,8 +18,7 @@ struct FoldHeader: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                Image(systemName: "chevron.right").font(.caption.weight(.semibold))
-                    .rotationEffect(.degrees(isOpen ? 90 : 0)).frame(width: 12)
+                FoldChevron(isOpen: isOpen)
                 Text("\(title) · \(count)").font(.callout.weight(.semibold))
                 Spacer(minLength: 0)
             }
@@ -32,12 +31,14 @@ struct FoldHeader: View {
     }
 }
 
-extension ComponentStore {
-    /// The saved components under their kind, kinds in a fixed order.
-    var groupedByKind: [(kind: String, items: [SavedComponent])] {
-        let order = ["Knobs", "Bipolar knobs", "Menu knobs", "Faders", "Vertical sliders", "Horizontal sliders", "Toggles", "Buttons", "Buttons with text", "Radio buttons", "Combo boxes", "Overlays", "Displays", "Text", "Pictures", "Groups", "Other"]
-        let byKind = Dictionary(grouping: components, by: \.kind)
-        return order.compactMap { kind in byKind[kind].map { (kind, $0) } }
-            + byKind.keys.filter { !order.contains($0) }.sorted().map { ($0, byKind[$0] ?? []) }
+/// The chevron of a fold heading: points right when folded, down when open. Shared with ClickableDisclosureStyle.
+struct FoldChevron: View {
+    let isOpen: Bool
+
+    var body: some View {
+        Image(systemName: "chevron.right")
+            .font(.caption.weight(.semibold))
+            .rotationEffect(.degrees(isOpen ? 90 : 0))
+            .frame(width: 12)
     }
 }

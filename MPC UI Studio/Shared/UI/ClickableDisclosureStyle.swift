@@ -14,11 +14,8 @@ struct ClickableDisclosureStyle: DisclosureGroupStyle {
                 withAnimation(.easeInOut(duration: 0.15)) { configuration.isExpanded.toggle() }
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
+                    FoldChevron(isOpen: configuration.isExpanded)
                         .foregroundStyle(.secondary)
-                        .rotationEffect(.degrees(configuration.isExpanded ? 90 : 0))
-                        .frame(width: 12)
                     configuration.label
                     Spacer(minLength: 0)
                 }

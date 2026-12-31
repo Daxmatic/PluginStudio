@@ -22,8 +22,7 @@ struct ThumbnailCard<Placeholder: View>: View {
     var body: some View {
         Button(action: action) {
             VStack(spacing: 6) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 10).fill(background)
+                CardTile(background: background, height: 96) {
                     if let thumbnail {
                         Image(decorative: thumbnail, scale: 2)
                             .resizable().interpolation(.high).scaledToFit().padding(10)
@@ -31,8 +30,6 @@ struct ThumbnailCard<Placeholder: View>: View {
                         placeholder
                     }
                 }
-                .frame(height: 96)
-                .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary) }
                 VStack(spacing: 1) {
                     Text(title).font(.callout.weight(.medium)).lineLimit(1)
                     Text(detail).font(.caption2).foregroundStyle(.secondary)
@@ -45,5 +42,22 @@ struct ThumbnailCard<Placeholder: View>: View {
         .help(help)
         .accessibilityLabel(title)
         .accessibilityHint(detail)
+    }
+}
+
+/// The picture tile of a library card: rounded, in `background`, with a faint edge. Used by ThumbnailCard and StyleCard.
+struct CardTile<Content: View>: View {
+    let background: Color
+    let height: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 10).fill(background)
+            content
+        }
+        .frame(height: height)
+        .clipShape(.rect(cornerRadius: 10))
+        .overlay { RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary) }
     }
 }

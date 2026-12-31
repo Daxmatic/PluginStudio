@@ -17,15 +17,11 @@ struct StyleCard: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.15))
+            CardTile(background: Color(white: 0.15), height: 84) {
                 if let preview {
-                    Image(nsImage: preview).resizable().scaledToFill()
-                        .frame(height: 84).clipShape(RoundedRectangle(cornerRadius: 10))
+                    Image(nsImage: preview).resizable().scaledToFill().frame(height: 84)
                 }
             }
-            .frame(height: 84)
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.quaternary))
             .allowsHitTesting(false)
             Text(style.title).font(.callout.weight(.medium)).lineLimit(1)
             HStack(spacing: 6) {
