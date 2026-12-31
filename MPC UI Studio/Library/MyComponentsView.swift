@@ -15,35 +15,15 @@ struct MyComponentsView: View {
 
     @State private var naming = false
     @State private var newName = ""
-    /// The one group that is open; the others are folded to a heading. Nil until you open one.
-    @State private var openKind: String?
     /// Rows (names) or cards (pictures).
     @AppStorage("myComponentsAsList") private var asList = true
-    @State private var query = ""
-    /// Sub-groups (a style or plugin's name) opened inside a long group.
-    @State private var openSubgroups: Set<String> = []
+    /// The chosen kind and style and the search; nothing chosen means the list is folded away.
+    @State private var filter = ComponentFilter()
     @State private var renaming: SavedComponent?
     @State private var renameText = ""
 
     private var store: ComponentStore { model.components }
-    private var searching: Bool { !query.trimmingCharacters(in: .whitespaces).isEmpty }
     private var selectionCount: Int { skin.selectedNodes.count }
-
-    /// The open group: the one you chose, else the first. An empty choice means everything is folded.
-    /// The groups to show: everything, or only the components whose name contains the search text.
-    private var groups: [(kind: String, items: [SavedComponent])] {
-        guard searching else { return store.groupedByKind }
-        let text = query.trimmingCharacters(in: .whitespaces)
-        return store.groupedByKind.compactMap { group in
-            let hits = group.items.filter { $0.name.localizedCaseInsensitiveContains(text) || $0.source.localizedCaseInsensitiveContains(text) }
-            return hits.isEmpty ? nil : (group.kind, hits)
-        }
-    }
-
-    private var openKindResolved: String? {
-        if let openKind { return openKind.isEmpty ? nil : openKind }
-        return store.groupedByKind.first?.kind
-    }
 
     var body: some View {
         ScrollView {
@@ -57,14 +37,9 @@ struct MyComponentsView: View {
                         description: Text("Select widgets on the canvas and save them. Open any finished plugin to lift its widgets into your own library."))
                         .frame(maxWidth: .infinity)
                 } else {
-                    TextField("Search names", text: $query).textFieldStyle(.roundedBorder)
-                    ForEach(groups, id: \.kind) { group in
-                        let isOpen = searching || openKindResolved == group.kind
-                        FoldHeader(title: group.kind, count: group.items.count, isOpen: isOpen) {
-                            withAnimation(.easeInOut(duration: 0.15)) { openKind = isOpen ? "" : group.kind }
-                        }
-                        if isOpen { groupBody(group.items, kind: group.kind) }
-                    }
+                    TextField("Search names", text: $filter.query).textFieldStyle(.roundedBorder)
+                    filters
+                    results
                 }
             }
             .padding(14)
@@ -91,30 +66,32 @@ struct MyComponentsView: View {
         }
     }
 
-    /// A long group is split by the name before " - " (a style or plugin), each folded on its own.
-    private static let splitFrom = 12
-
-    private func prefix(of component: SavedComponent) -> String {
-        component.name.components(separatedBy: " - ").dropLast().first ?? "Other"
+    /// The kind and style chips; each count follows the other choice and the search.
+    private var filters: some View {
+        let groups = store.groupedByKind
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Kind").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            ToggleChips(options: filter.kinds(in: groups), selection: $filter.kind)
+            Text("Style").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            ToggleChips(options: filter.styles(in: groups), selection: $filter.style)
+        }
     }
 
+    /// The matching components, under a plain heading per style (or kind). Nothing until something is chosen.
     @ViewBuilder
-    private func groupBody(_ items: [SavedComponent], kind: String) -> some View {
-        let byPrefix = Dictionary(grouping: items, by: prefix(of:))
-        if !searching, items.count > Self.splitFrom, byPrefix.count > 1 {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(byPrefix.keys.sorted { $0.localizedStandardCompare($1) == .orderedAscending }, id: \.self) { name in
-                    let key = "\(kind)/\(name)"
-                    let isOpen = openSubgroups.contains(key)
-                    FoldHeader(title: name, count: byPrefix[name]?.count ?? 0, isOpen: isOpen, closesOthers: false) {
-                        if isOpen { openSubgroups.remove(key) } else { openSubgroups.insert(key) }
-                    }
-                    .padding(.leading, 12)
-                    if isOpen { rows(byPrefix[name] ?? []) }
+    private var results: some View {
+        let sections = filter.sections(in: store.groupedByKind)
+        if !filter.isActive {
+            Text("Choose a kind or a style, or search.").font(.callout).foregroundStyle(.secondary)
+        } else if sections.isEmpty {
+            Text("Nothing matches.").font(.callout).foregroundStyle(.secondary)
+        } else {
+            ForEach(sections, id: \.heading) { section in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("\(section.heading) · \(section.items.count)").font(.callout.weight(.semibold)).foregroundStyle(.secondary)
+                    rows(section.items)
                 }
             }
-        } else {
-            rows(items)
         }
     }
 

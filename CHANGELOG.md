@@ -25,6 +25,7 @@
 - **Delete a page** (right-click a page in Pages): the page and its Q-Links go, and the pages after it close the gap (a main page's first sub-page becomes the main page). Asks first when the page still has controls on it; one undo step. The last page stays.
 - **Flat themes** (Library → Theme → Flat): Navy, Graphite, Ember, Moss, Plum and Paper. Plain panels, a new **Flat** knob (a thick accent arc around a dark cap with a white pointer, no glow), after the SDK's desktop window look. Flat Navy is the new starting theme and Flat the starting knob style.
 - **Header Bar, Tab Bar and Section Panel** (Library → Panels & Pages). The header bar puts the plugin's name (and an optional subtitle) in the strip above the Q-Link slots. The tab bar shows which page of a pair you are on (ENGINE A | ENGINE B): put it on both pages, each with its own tab lit, and the function key flips between them with the knobs always on the controls you see. A section panel snaps behind the 2 × 2 slots nearest to where you drop it, with an accent rule and its title in the gap above. The texts are labels you can edit.
+- **My Components opens short.** Choose a **Kind** chip (Knobs, Faders…) and/or a **Style** chip (Aurora, SDK Cyan…), or search, and the matching components show at once under plain headings; each chip shows how many it has. Nothing is open to start with; click a chosen chip again to clear it.
 - Fix five compiler warnings.
 
 ## 1.2
