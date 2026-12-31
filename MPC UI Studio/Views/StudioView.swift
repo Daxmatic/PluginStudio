@@ -171,6 +171,7 @@ struct StudioView: View {
                 if !skin.isEditable {
                     generatedBanner
                 }
+                PageStateBar(skin: skin)
                 CanvasView(skin: skin, zoom: zoom, showQLinkBounds: showQLinks, showSidebarZone: showSidebarZone,
                            editFrames: rightTab == .qlinks,
                            play: playing ? playState : nil)

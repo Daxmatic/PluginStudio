@@ -83,6 +83,8 @@ extension SkinDocument {
         }
         replacedIndices = Array(Set(replacedIndices))
         var inserted: [Int] = []
+        // A new item (not a swap) goes in the viewed state only, when the page bar asks for that.
+        let entries = old.isEmpty ? applyingViewedState(to: component.entries) : component.entries
 
         edit { tree in
             guard var list = tree.value(at: listPath)?.arrayValue else { return }
@@ -91,7 +93,7 @@ extension SkinDocument {
                 for index in replacedIndices.sorted(by: >) where list.indices.contains(index) { list.remove(at: index) }
                 at = first
             }
-            for (offset, entry) in component.entries.enumerated() {
+            for (offset, entry) in entries.enumerated() {
                 list.insert(entry, at: at + offset)
                 inserted.append(at + offset)
             }

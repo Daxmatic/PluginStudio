@@ -46,6 +46,12 @@ final class SkinDocument {
     /// Layers switched off in the editor to see what lies beneath. Only the canvas is affected: the skin file is
     /// never changed, and a hidden layer is still built into the plugin.
     private(set) var hiddenIDs: Set<String> = []
+    /// The value each state parameter of a page is viewed at on the canvas (parameter index → step), such as
+    /// MPE On = Off. Entries that only show in another state are left out, as the MPC would. Editor only.
+    var viewedStates: [Int: Int] = [:]
+    /// Items added while a state is viewed are written to show only in that state.
+    var newItemsInViewedStateOnly = false
+    @ObservationIgnored var stateHiddenCache: (key: String, ids: Set<String>)?
     private(set) var isDirty = false
     private(set) var revision = 0
     /// Colour by group: when set, every card in a Q-Link frame gets an outline in its frame's colour, and every edit
@@ -273,8 +279,13 @@ final class SkinDocument {
 
     // MARK: Hiding layers in the editor
 
-    /// True for a hidden layer and for everything inside a hidden component.
+    /// True for a layer hidden by hand or left out of the viewed state, and for everything inside one.
     func isHidden(_ node: SceneNode) -> Bool {
+        isHiddenByHand(node) || isHiddenByState(node)
+    }
+
+    /// True for a layer switched off with the eye in Layers, and for everything inside it.
+    func isHiddenByHand(_ node: SceneNode) -> Bool {
         !hiddenIDs.isEmpty && hiddenIDs.contains { node.id == $0 || node.id.hasPrefix($0 + "/") }
     }
 

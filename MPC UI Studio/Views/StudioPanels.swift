@@ -245,7 +245,14 @@ struct LayersPanel: View {
             if node.sharedDefinition != nil && node.depth > 0 {
                 Image(systemName: "link").font(.caption2).foregroundStyle(.orange).help("Part of a shared component: edits affect every use")
             }
-            let hidden = skin.isHidden(node)
+            if let state = skin.stateLabel(of: node) {
+                Text(state)
+                    .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                    .padding(.horizontal, 4).padding(.vertical, 1)
+                    .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
+                    .help("Shows on the MPC only in this state")
+            }
+            let hidden = skin.isHiddenByHand(node)
             Button { skin.toggleHidden(ids: [node.id]) } label: {
                 Image(systemName: hidden ? "eye.slash" : "eye").frame(width: 18)
                     .foregroundStyle(hidden ? Color.orange : Color.secondary.opacity(0.6))
