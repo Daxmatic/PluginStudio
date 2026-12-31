@@ -38,3 +38,18 @@ extension AppModel {
         statusMessage = text
     }
 }
+
+extension AppModel {
+
+    func matchTwins() {
+        guard let skin, let match = skin.matchTwins() else { return }
+        guard match.matched > 0 else {
+            statusMessage = "Nothing on this page has a twin with the same size on another page"
+            return
+        }
+        var text = "\(match.matched) component\(match.matched == 1 ? "" : "s") now sit\(match.matched == 1 ? "s" : "") where \(match.matched == 1 ? "its twin is" : "their twins are")"
+        if match.movedAside > 0 { text += "; \(match.movedAside) without a twin moved aside" }
+        if match.stuck > 0 { text += "; \(match.stuck) stayed where \(match.stuck == 1 ? "it was" : "they were"): no free slots" }
+        statusMessage = text + ". The Q-Links follow."
+    }
+}

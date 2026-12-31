@@ -85,9 +85,20 @@ nonisolated enum GroupOutline {
         var kept = list.filter { !isOutline($0) }
         guard let settings else { return kept }
         var outlines: [JSON] = []
+        // Controls sharing one block of slots (a bank's four buttons) get one outline around them all.
+        var boxes: [CGRect] = []
+        var byArea: [String: Int] = [:]
         for entry in kept where isCard(entry) {
-            guard let rect = absoluteRect(of: entry),
-                  let index = frames.prefix(settings.colours.count).firstIndex(where: { $0.contains(CGPoint(x: rect.midX, y: rect.midY)) })
+            guard let rect = absoluteRect(of: entry) else { continue }
+            if let area = SlotGrid.area(for: rect) {
+                let key = "\(area.columns)|\(area.rows)"
+                if let i = byArea[key] { boxes[i] = boxes[i].union(rect); continue }
+                byArea[key] = boxes.count
+            }
+            boxes.append(rect)
+        }
+        for rect in boxes {
+            guard let index = frames.prefix(settings.colours.count).firstIndex(where: { $0.contains(CGPoint(x: rect.midX, y: rect.midY)) })
             else { continue }
             let limit = frames[index].insetBy(dx: 1, dy: 1)
             let colour = settings.colours[index]

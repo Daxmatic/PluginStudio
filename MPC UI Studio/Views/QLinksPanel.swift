@@ -68,6 +68,8 @@ struct QLinksPanel: View {
 
         OrganiseButton(skin: skin, rows: direction.isRows)
 
+        MatchTwinsButton(skin: skin)
+
         GroupColourSection(skin: skin)
 
         let values = assignments ?? Array(repeating: -1, count: 16)

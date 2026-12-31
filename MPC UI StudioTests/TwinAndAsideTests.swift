@@ -130,5 +130,45 @@ struct TwinAndAsideTests {
         #expect(Set(skin.slotBlocks(on: here).compactMap(\.parameter)) == [1, 2])
         #expect(skin.undoMark == undoBefore + 1)
     }
-}
 
+    @Test func matchingTwinsLaysThePageOutLikeItsTwinsPage() throws {
+        // F1: Osc A Pitch and Osc A Wave on the top row. The sub-page gets Osc B Pitch, Osc B Wave and Glide, elsewhere.
+        let (skin, folder) = try skin(names: ["Osc A Pitch", "Osc A Wave", "Osc B Pitch", "Osc B Wave", "Glide"],
+                                      at: [(0, 0), (0, 1), (1, 1), (2, 0), (3, 3)])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        skin.addSubPage(toFunctionKey: 0, named: "Osc B")
+        let second = try #require(skin.currentTab)
+        skin.currentTabIndex = 0
+        let first = try #require(skin.currentTab)
+        let moving = skin.slotBlocks(on: first).filter { [2, 3, 4].contains($0.parameter ?? -1) }.flatMap(\.nodes)
+        _ = skin.moveToPage(moving, to: second, placement: .samePlace)
+        // Glide is dragged to the slot Osc B Pitch is about to take.
+        skin.currentTabIndex = second.index
+        let page = try #require(skin.currentTab)
+        let glideNow = try #require(skin.slotBlocks(on: page).first { $0.parameter == 4 })
+        skin.beginGesture()
+        skin.move(ids: Set(glideNow.nodes.map(\.id)), by: CGSize(width: QLinks.slotX[0] - QLinks.slotX[3], height: QLinks.slotY[0] - QLinks.slotY[3]))
+        skin.endGesture()
+        #expect(slot(of: 4, in: skin) == SlotGrid.Area(columns: 0...0, rows: 0...0))
+        #expect(skin.twinCount == 2)
+
+        let undoBefore = skin.undoMark
+        let match = try #require(skin.matchTwins())
+        #expect(match == SkinDocument.TwinMatch(matched: 2, movedAside: 1, stuck: 0))
+        #expect(slot(of: 2, in: skin) == SlotGrid.Area(columns: 0...0, rows: 0...0))
+        #expect(slot(of: 3, in: skin) == SlotGrid.Area(columns: 1...1, rows: 0...0))
+        #expect(slot(of: 4, in: skin) == SlotGrid.Area(columns: 2...2, rows: 0...0))
+        #expect(skin.undoMark == undoBefore + 1)
+    }
+
+    @Test func aBankOfButtonsGetsOneGroupOutline() throws {
+        let item = try #require(ComponentLibrary.items.first { $0.id == "button-bank-2x2" })
+        var options = LibraryOptions()
+        options.origin = CGPoint(x: QLinks.slotX[0], y: QLinks.slotY[0])
+        options.parameter = 0
+        let made = try #require(item.make(Theme.glowOnNight, options))
+        let frame = CGRect(x: 13, y: 35, width: 1260, height: 127)
+        let list = GroupOutline.rewritten(made.entries, frames: [frame], settings: GroupOutline.Settings())
+        #expect(list.filter(GroupOutline.isOutline).count == 1)
+    }
+}

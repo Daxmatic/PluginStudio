@@ -52,10 +52,11 @@ extension SkinDocument {
         }
     }
 
-    /// The slots of the twin of the component bound to `parameter` (Osc A Pitch for Osc B Pitch), on any page.
-    func twinArea(ofParameter parameter: Int) -> SlotGrid.Area? {
+    /// The slots of the twin of the component bound to `parameter` (Osc A Pitch for Osc B Pitch), on any page but
+    /// the one at `skipping`.
+    func twinArea(ofParameter parameter: Int, skipping: Int? = nil) -> SlotGrid.Area? {
         guard let name = params.parameter(at: parameter)?.name, let key = PageOrganiser.twinKey(name) else { return nil }
-        for tab in tabs {
+        for tab in tabs where tab.index != skipping {
             for block in slotBlocks(on: tab) {
                 guard let other = block.parameter, other != parameter,
                       let otherName = params.parameter(at: other)?.name, let otherKey = PageOrganiser.twinKey(otherName),
@@ -130,6 +131,13 @@ extension SkinDocument {
         }
         guard aside > 0 else { return nil }
 
+        applySlotMoves(shifts, links: links, on: tab)
+        return aside == 1 && destinations.first == from ? "Swapped places with what was there" : "Moved \(aside) component\(aside == 1 ? "" : "s") aside to make room"
+    }
+
+    /// Shift page entries on `tab` (one undo step), and move the Q-Link knobs of `links` along: a knob follows its
+    /// control only when it was beside it and edited it, and never takes over a knob that edits something else.
+    func applySlotMoves(_ shifts: [(node: SceneNode, by: CGSize)], links: [(parameter: Int, from: Int?, to: Int?)], on tab: SkinTab) {
         edit({ tree in
             for (node, by) in shifts where node.boundsKind == "Absolute" && by != .zero {
                 let path = node.path + [.key("bounds"), .key("bounds")]
@@ -141,11 +149,9 @@ extension SkinDocument {
         }, qlinks: hasQLinks ? { q in
             let i = Self.ensureEntry(&q, for: tab)
             func path(_ n: Int) -> JSONPath { Self.entryPath(i) + [.key("Q-Links"), .key("Q-Link \(n)")] }
-            // A knob follows its control only when it was beside it and edited it.
             let following = links.filter { link in link.from.map { q.value(at: path($0))?.intValue == link.parameter } ?? false }
             for link in following { if let old = link.from { q.setValue(.int(-1), at: path(old)) } }
             for link in following { if let new = link.to, (q.value(at: path(new))?.intValue ?? -1) == -1 { q.setValue(.int(link.parameter), at: path(new)) } }
         } : nil)
-        return aside == 1 && destinations.first == from ? "Swapped places with what was there" : "Moved \(aside) component\(aside == 1 ? "" : "s") aside to make room"
     }
 }
