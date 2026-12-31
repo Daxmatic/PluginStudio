@@ -1,5 +1,10 @@
 # Changelog
 
+## Next
+
+- **Colour by group** (Q-Links panel): every card gets an outline in the colour of the focus area it sits in (red, orange, green, blue), so the rows or columns of a controller are easy to tell apart on the MPC's screen. The outlines follow the cards when they are moved or fitted, on every page, and stay inside their area. Tried on an MPC Live III with the always-visible Focus widget.
+- Fix five compiler warnings.
+
 ## 1.2
 
 ### Theme and colour

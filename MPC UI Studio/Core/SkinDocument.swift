@@ -48,6 +48,9 @@ final class SkinDocument {
     private(set) var hiddenIDs: Set<String> = []
     private(set) var isDirty = false
     private(set) var revision = 0
+    /// Colour by group: when set, every card in a Q-Link frame gets an outline in its frame's colour, and every edit
+    /// writes the outlines again from the cards as they are. Touch skins only.
+    private(set) var groupOutline: GroupOutline.Settings?
 
     /// Definition keys supplied by imported files (shared overlays), loaded once.
     private var importedKeys: Set<String> = []
@@ -83,6 +86,7 @@ final class SkinDocument {
         self.params = params
         self.isEditable = isEditable
         self.importedKeys = SkinScene.importedKeys(in: tui, folder: folder)
+        self.groupOutline = file == .touch ? GroupOutline.detect(in: tui) : nil
         rebuild()
     }
 
@@ -183,6 +187,7 @@ final class SkinDocument {
         let before = snapshot
         var copy = tui
         change(&copy)
+        if let groupOutline, file == .touch { GroupOutline.sync(&copy, settings: groupOutline) }
         tui = copy
         if let qlinkChange {
             var q = qlinks ?? QLinks.blank(for: SkinScene.tabs(from: tui, imported: importedKeys))
@@ -197,6 +202,14 @@ final class SkinDocument {
         redoStack.removeAll()
         isDirty = true
         rebuild()
+    }
+
+    /// Switch colour by group on (with these colours and thickness), change it, or switch it off with nil. One undo step.
+    func setGroupOutline(_ settings: GroupOutline.Settings?) {
+        guard isEditable, file == .touch else { return }
+        groupOutline = settings
+        // Writing the outlines (or, switched off, removing them) is part of the edit itself; this makes sure it runs now.
+        edit { tree in if settings == nil { GroupOutline.sync(&tree, settings: nil) } }
     }
 
     /// Group many `edit` calls (a drag) into a single undo step.
@@ -227,6 +240,7 @@ final class SkinDocument {
         redoStack.append(snapshot)
         tui = previous.tui
         qlinks = previous.qlinks
+        groupOutline = file == .touch ? GroupOutline.detect(in: tui) : nil
         isDirty = true
         rebuild()
     }
@@ -236,6 +250,7 @@ final class SkinDocument {
         undoStack.append(snapshot)
         tui = next.tui
         qlinks = next.qlinks
+        groupOutline = file == .touch ? GroupOutline.detect(in: tui) : nil
         isDirty = true
         rebuild()
     }
@@ -251,8 +266,9 @@ final class SkinDocument {
     func hitTest(_ point: CGPoint) -> SceneNode? {
         guard let tab = currentTab else { return nil }
         let candidates = tab.nodes.filter { !isHidden($0) }
-        return candidates.last(where: { $0.rect.contains(point) && !$0.isContainer })
-            ?? candidates.last(where: { $0.rect.contains(point) })
+        let clickable = candidates.filter { !$0.isGroupOutline }
+        return clickable.last(where: { $0.rect.contains(point) && !$0.isContainer })
+            ?? clickable.last(where: { $0.rect.contains(point) })
     }
 
     // MARK: Hiding layers in the editor

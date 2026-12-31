@@ -180,9 +180,16 @@ enum CanvasRenderer {
         case "Label": drawLabel(node, c, &ctx)
         case "Button": drawButton(node, c, &ctx)
         case "Envelope": drawEnvelope(node, c, &ctx)
-        case "Focus": break
+        case "Focus": drawGroupOutline(node, &ctx)
         default: placeholder(node, &ctx)
         }
+    }
+
+    /// A colour-by-group outline: the always-visible Focus widget draws only its outline.
+    private static func drawGroupOutline(_ node: SceneNode, _ ctx: inout GraphicsContext) {
+        guard node.isGroupOutline, let colour = node.data["outlineColour"]?.stringValue else { return }
+        let width = node.data["outlineThickness"]?.doubleValue ?? 1
+        ctx.stroke(Path(node.rect.insetBy(dx: width / 2, dy: width / 2)), with: .color(ARGB.color(colour)), lineWidth: width)
     }
 
     /// The MPC's draggable envelope: the curve of the four stages (their parameter values in play mode, a sample otherwise).

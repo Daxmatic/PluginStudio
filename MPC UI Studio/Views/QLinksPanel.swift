@@ -66,6 +66,8 @@ struct QLinksPanel: View {
 
         QLinkFramesSection(skin: skin, tab: tab, rows: direction.isRows)
 
+        GroupColourSection(skin: skin)
+
         let values = assignments ?? Array(repeating: -1, count: 16)
         VStack(spacing: 6) {
             ForEach(QLinks.physicalRows, id: \.self) { row in

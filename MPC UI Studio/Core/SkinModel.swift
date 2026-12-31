@@ -83,6 +83,9 @@ struct SceneNode: Identifiable {
     /// shared knob and menu overlays. Those definitions are read-only here.
     var isImported: Bool = false
 
+    /// One of the colour-by-group outlines the studio writes behind the cards; it is not edited by hand.
+    var isGroupOutline: Bool { type == "Focus" && name.hasPrefix(GroupOutline.namePrefix) }
+
     var category: WidgetCategory {
         if isImported { return type.lowercased().contains("overlay") ? .overlay : .container }
         return WidgetCategory.of(type: type, isContainer: isContainer)
