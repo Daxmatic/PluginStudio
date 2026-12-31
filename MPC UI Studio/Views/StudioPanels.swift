@@ -14,6 +14,7 @@ struct PagesPanel: View {
     let skin: SkinDocument
     @State private var renaming: Int?
     @State private var newName = ""
+    @State private var deleting: SkinTab?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -47,6 +48,22 @@ struct PagesPanel: View {
             .frame(maxHeight: CGFloat(skin.tabs.count) * 34 + 4)
         }
         .layoutPriority(1)
+        .confirmationDialog(deleting.map { "Delete \(skin.keyLabel(of: $0)) · \($0.name)?" } ?? "",
+                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete Page", role: .destructive) {
+                if let tab = deleting { skin.deletePage(tab) }
+                deleting = nil
+            }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        } message: {
+            Text("Its controls and its Q-Links go with it. Edit → Undo brings it back.")
+        }
+    }
+
+    /// Asks first when the page still has something on it; an empty page goes straight away.
+    private func delete(_ tab: SkinTab) {
+        if tab.nodes.allSatisfy(\.isGroupOutline) { skin.deletePage(tab) } else { deleting = tab }
     }
 
     private func pageRow(_ tab: SkinTab) -> some View {
@@ -93,6 +110,9 @@ struct PagesPanel: View {
             }
         }
         .disabled(skin.pageGroups.count < 2)
+        Divider()
+        Button("Delete Page…", role: .destructive) { delete(tab) }
+            .disabled(!skin.canDeletePage(tab))
     }
 }
 

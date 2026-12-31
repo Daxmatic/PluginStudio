@@ -75,6 +75,52 @@ extension SkinDocument {
         selection = []
     }
 
+    // MARK: Deleting
+
+    /// Any page can go except the last one.
+    func canDeletePage(_ tab: SkinTab) -> Bool { isEditable && tabs.count > 1 && tabs.contains { $0.index == tab.index } }
+
+    /// Delete page `tab` and its Q-Link map, as one undo step. The pages after it close the gap: a main page's
+    /// first sub-page becomes the main page, and later function keys move up one when a key is left empty.
+    func deletePage(_ tab: SkinTab) {
+        guard canDeletePage(tab) else { return }
+        let gone = key(of: tab)
+        let remaining = tabKeys.filter { $0 != gone }
+        let map = Self.closingGaps(remaining)
+        let selected = currentTab.map(key(of:))
+
+        edit({ tree in
+            guard var list = tree.value(at: Self.tabsPath)?.arrayValue else { return }
+            list.removeAll { Self.keyOf($0) == gone }
+            for i in list.indices {
+                if let n = map[Self.keyOf(list[i])] {
+                    list[i].setValue(.int(n.fn), at: [.key("fnKeyIndex")])
+                    list[i].setValue(.int(n.sub), at: [.key("fnKeySubIndex")])
+                }
+            }
+            tree.setValue(.array(Self.sorted(list)), at: Self.tabsPath)
+        }, qlinks: qlinks == nil ? nil : { q in
+            guard var entries = q.value(at: Self.qMapPath)?.arrayValue else { return }
+            func k(_ e: JSON) -> TabKey { TabKey(fn: (e["Tab"]?.intValue ?? 1) - 1, sub: (e["SubTab"]?.intValue ?? 1) - 1) }
+            entries.removeAll { k($0) == gone }
+            for i in entries.indices {
+                if let n = map[k(entries[i])] {
+                    entries[i].setValue(.int(n.fn + 1), at: [.key("Tab")])
+                    entries[i].setValue(.int(n.sub + 1), at: [.key("SubTab")])
+                }
+            }
+            q.setValue(.array(entries), at: Self.qMapPath)
+        })
+
+        // Stay on the page that was selected; when that was the deleted one, go to the page before it.
+        if let selected, selected != gone, let i = tabKeys.firstIndex(of: map[selected] ?? selected) {
+            currentTabIndex = i
+        } else {
+            currentTabIndex = max(0, min(tab.index - 1, tabs.count - 1))
+        }
+        selection = []
+    }
+
     // MARK: Moving
 
     /// The pages that travel with page `tab`: a main page takes its sub-pages along, a sub-page goes alone.

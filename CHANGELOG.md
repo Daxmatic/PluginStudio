@@ -22,6 +22,7 @@
 - **The build agent makes tempo sync like Akai's Delay Sync.** A synced time or rate is one parameter that reads in ms with sync off and as a note value (1/8, 1/4D…) with sync on, and every section gets its own sync switch. Before, it made a separate Division parameter that appeared in another slot when sync was switched on, while the Q-Link kept editing the hidden time.
 - **No old files left behind.** Building for one kind of MPC removes the other kind's library from an earlier build (and its line in plugin.json), so a 32-bit MPC never loads a library that no longer matches the skin. Deploying over SSH now replaces the plugin's folder whole, like the Install button: files the new build no longer has are gone. Presets saved on the MPC are in its own Plugin Presets folder and are not touched.
 - **Install by address.** Next to Find MPCs, type the MPC's address (or leave it empty to use the SSH login's) and Install uses the SDK installer on it, for an MPC that Find MPCs does not list. The installer replaces the plugin's folder whole and checks that every file arrived.
+- **Delete a page** (right-click a page in Pages): the page and its Q-Links go, and the pages after it close the gap (a main page's first sub-page becomes the main page). Asks first when the page still has controls on it; one undo step. The last page stays.
 - Fix five compiler warnings.
 
 ## 1.2
