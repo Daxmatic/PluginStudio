@@ -3,7 +3,7 @@
 //  MPC UI Studio
 //
 //  Colour by group: every card that sits in a Q-Link focus frame gets an outline in the colour of that frame
-//  (first frame red, second orange, third green, fourth blue), so a row or a column of knobs on a controller can
+//  (first frame red, second orange, third yellow, fourth green), so a row or a column of knobs on a controller can
 //  be told apart on the MPC's screen. Frames are rows or columns by the page's own Q-Link direction, so the colours
 //  follow it.
 //
@@ -26,7 +26,7 @@ nonisolated enum GroupOutline {
         var thickness: Double = 3
     }
 
-    static let defaultColours = ["ffe53935", "fffb8c00", "ff43a047", "ff1e88e5"]
+    static let defaultColours = ["ffe53935", "fffb8c00", "fffdd835", "ff43a047"]
     static let namePrefix = "Row colour "
     /// How far the outline sits outside its card; never beyond the frame.
     static let grow: CGFloat = 2
@@ -45,8 +45,9 @@ nonisolated enum GroupOutline {
         for tab in tree["pageData"]?["tabs"]?.arrayValue ?? [] {
             for entry in tab["componentDefinition"]?["componentsData"]?.arrayValue ?? [] where isOutline(entry) {
                 var settings = found ?? Settings()
-                if let name = entry["componentData"]?["name"]?.stringValue,
-                   let n = Int(name.dropFirst(namePrefix.count)), settings.colours.indices.contains(n - 1),
+                let name = entry["componentData"]?["name"]?.stringValue ?? ""
+                let rest = name.dropFirst(namePrefix.count)
+                if let n = Int(rest), settings.colours.indices.contains(n - 1),
                    let colour = entry["componentData"]?["data"]?["outlineColour"]?.stringValue {
                     settings.colours[n - 1] = colour
                 }
@@ -89,9 +90,10 @@ nonisolated enum GroupOutline {
                   let index = frames.prefix(settings.colours.count).firstIndex(where: { $0.contains(CGPoint(x: rect.midX, y: rect.midY)) })
             else { continue }
             let limit = frames[index].insetBy(dx: 1, dy: 1)
+            let colour = settings.colours[index]
             let box = rect.insetBy(dx: -grow, dy: -grow).intersection(limit)
             guard !box.isNull, box.width >= 4, box.height >= 4,
-                  let outline = outlineEntry(number: index + 1, bounds: box, colour: settings.colours[index], thickness: settings.thickness)
+                  let outline = outlineEntry(name: "\(namePrefix)\(index + 1)", bounds: box, colour: colour, thickness: settings.thickness)
             else { continue }
             outlines.append(outline)
         }
@@ -113,10 +115,10 @@ nonisolated enum GroupOutline {
         return RectString.parse(text)
     }
 
-    private static func outlineEntry(number: Int, bounds: CGRect, colour: String, thickness: Double) -> JSON? {
+    private static func outlineEntry(name: String, bounds: CGRect, colour: String, thickness: Double) -> JSON? {
         let text = """
         {"version": 2,
-         "componentData": {"version": 1, "name": "\(namePrefix)\(number)", "type": "Focus",
+         "componentData": {"version": 1, "name": "\(name)", "type": "Focus",
            "data": {"version": 1, "backgroundColour": "00000000", "outlineColour": "\(colour)",
                     "backgroundInset": 0.0, "outlineThickness": \(thickness)}},
          "handle remapping": {"version": 1, "map": []},

@@ -20,7 +20,7 @@ struct GroupColourSection: View {
                 Toggle("Outline the cards in their area's colour", isOn: Binding(
                     get: { skin.groupOutline != nil },
                     set: { skin.setGroupOutline($0 ? GroupOutline.Settings() : nil) }))
-                    .help("Every card gets an outline in the colour of the focus area it sits in: the first area red, the second orange, the third green, the fourth blue. The outlines follow the cards when they move or are fitted, on every page")
+                    .help("Every card gets an outline in the colour of the focus area it sits in: the first area red, the second orange, the third yellow, the fourth green. The outlines follow the cards when they move or are fitted, on every page")
                 if skin.groupOutline != nil {
                     ForEach(0..<GroupOutline.defaultColours.count, id: \.self) { i in
                         ColourField(id: "group-outline-\(i)", title: "Area \(i + 1)", supportsOpacity: false,
