@@ -103,6 +103,17 @@ final class BuildRunner {
     // Deploy over SSH (an alternative to mpc_remote.py)
     var sshLogin: String { didSet { UserDefaults.standard.set(sshLogin, forKey: "deploy.sshLogin") } }
     var sshFolder: String { didSet { UserDefaults.standard.set(sshFolder, forKey: "deploy.sshFolder") } }
+    /// An MPC to install on by address, for when Find MPCs does not list it. Empty: the host of the SSH login.
+    var installAddress: String = UserDefaults.standard.string(forKey: "install.address") ?? "" {
+        didSet { UserDefaults.standard.set(installAddress, forKey: "install.address") }
+    }
+
+    /// The address typed for Install, else the host part of the SSH login ("root@192.168.1.40" → 192.168.1.40).
+    var installTarget: String {
+        let typed = installAddress.trimmingCharacters(in: .whitespaces)
+        if !typed.isEmpty { return typed }
+        return SSHDeploy.host(of: sshLogin) ?? ""
+    }
     private(set) var deployLog: [String] = []
     private(set) var isDeploying = false
     /// How the last deployment ended: nil before any (or while running), true when it succeeded.
@@ -332,7 +343,7 @@ final class BuildRunner {
         installLog = ["Installing on \(device.name)…"]
         let (stream, handle) = ProcessRunner.start(
             executable: tc.pythonPath,
-            arguments: ["tools/mpc_remote.py", "--address", device.address, "--yes", "add", project.path],
+            arguments: ["tools/mpc_remote.py", "--address", device.address] + userArguments + ["--yes", "add", project.path],
             directory: tc.builderSDKURL, environment: tc.childEnvironment)
         currentHandle = handle
         for await event in stream {
@@ -342,6 +353,12 @@ final class BuildRunner {
             }
         }
         currentHandle = nil
+    }
+
+    /// The SSH login's user for mpc_remote.py, when it is not its default (root).
+    private var userArguments: [String] {
+        guard let user = SSHDeploy.user(of: sshLogin), user != "root" else { return [] }
+        return ["--user", user]
     }
 
     // MARK: Deploy over SSH (explicit user action only)
@@ -408,6 +425,19 @@ nonisolated enum SSHDeploy {
     }
 
     /// Make `text` safe as one word for a POSIX shell.
+    /// "root@192.168.1.40" → "192.168.1.40"; nil when there is no host.
+    static func host(of login: String) -> String? {
+        let trimmed = login.trimmingCharacters(in: .whitespaces)
+        let host = trimmed.split(separator: "@", maxSplits: 1).last.map(String.init) ?? ""
+        return host.isEmpty || trimmed.hasSuffix("@") ? nil : host
+    }
+
+    /// "pi@mpc.local" → "pi"; nil without a user part.
+    static func user(of login: String) -> String? {
+        let parts = login.trimmingCharacters(in: .whitespaces).split(separator: "@", maxSplits: 1)
+        return parts.count == 2 && !parts[0].isEmpty ? String(parts[0]) : nil
+    }
+
     static func shellQuote(_ text: String) -> String {
         "'" + text.replacingOccurrences(of: "'", with: "'\\''") + "'"
     }

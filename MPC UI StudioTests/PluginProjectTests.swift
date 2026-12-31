@@ -165,4 +165,12 @@ struct PluginProjectTests {
         let manifest = try JSONParser.parse(Data(contentsOf: output.appending(path: "plugin.json")))
         #expect(manifest["file32"] == nil && manifest["file64"]?.stringValue == "VST/demo-arm64.so")
     }
+
+    @Test func theSSHLoginGivesTheInstallAddressAndUser() {
+        #expect(SSHDeploy.host(of: "root@192.168.1.40") == "192.168.1.40")
+        #expect(SSHDeploy.host(of: "mpc-live-iii.local") == "mpc-live-iii.local")
+        #expect(SSHDeploy.host(of: "root@") == nil)
+        #expect(SSHDeploy.user(of: "pi@mpc.local") == "pi")
+        #expect(SSHDeploy.user(of: "mpc.local") == nil)
+    }
 }

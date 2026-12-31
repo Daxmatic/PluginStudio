@@ -21,6 +21,7 @@
 - **Layout** (Q-Links panel → Q-Link areas): ready-made areas for a page: 4 rows, 4 columns, top and bottom halves, left and right halves, or four blocks of 2 × 2. With Fit on, the components move into them.
 - **The build agent makes tempo sync like Akai's Delay Sync.** A synced time or rate is one parameter that reads in ms with sync off and as a note value (1/8, 1/4D…) with sync on, and every section gets its own sync switch. Before, it made a separate Division parameter that appeared in another slot when sync was switched on, while the Q-Link kept editing the hidden time.
 - **No old files left behind.** Building for one kind of MPC removes the other kind's library from an earlier build (and its line in plugin.json), so a 32-bit MPC never loads a library that no longer matches the skin. Deploying over SSH now replaces the plugin's folder whole, like the Install button: files the new build no longer has are gone. Presets saved on the MPC are in its own Plugin Presets folder and are not touched.
+- **Install by address.** Next to Find MPCs, type the MPC's address (or leave it empty to use the SSH login's) and Install uses the SDK installer on it, for an MPC that Find MPCs does not list. The installer replaces the plugin's folder whole and checks that every file arrived.
 - Fix five compiler warnings.
 
 ## 1.2

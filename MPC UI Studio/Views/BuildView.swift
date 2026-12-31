@@ -232,6 +232,8 @@ struct BuildView: View {
                 }
             }
 
+            InstallByAddressRow(runner: runner, canInstall: hasBuildOutput) { pendingInstall = $0 }
+
             ForEach(runner.devices) { device in
                 HStack {
                     Image(systemName: "pianokeys")
@@ -317,7 +319,7 @@ struct BuildView: View {
                     .textFieldStyle(.roundedBorder)
                     .help("A full path on the MPC. The plugin folder is copied into it")
             }
-            Text("Deploy copies \(runner.project?.lastPathComponent ?? "the plugin")\u{2019}s built folder into \(runner.sshFolder.isEmpty ? "that folder" : runner.sshFolder) on the MPC. Files with the same names are replaced; nothing else is changed.")
+            Text("Deploy copies \(runner.project?.lastPathComponent ?? "the plugin")\u{2019}s built folder into \(runner.sshFolder.isEmpty ? "that folder" : runner.sshFolder) on the MPC. The plugin\u{2019}s folder there is replaced whole, so files the new build no longer has are removed; nothing else is changed.")
                 .font(.caption).foregroundStyle(.orange)
             HStack {
                 Button { Task { await runner.deployViaSSH(model.toolchain) } } label: {
