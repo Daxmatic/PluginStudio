@@ -179,5 +179,13 @@ struct PluginProjectTests {
         #expect(StaleBuilds.onlyUnbuiltKindMissing(in: only, unbuilt: "file32"))
         #expect(!StaleBuilds.onlyUnbuiltKindMissing(in: only, unbuilt: "file64"))
         #expect(!StaleBuilds.onlyUnbuiltKindMissing(in: only + ["ERROR  TUI.json: something else"], unbuilt: "file32"))
+        // build.py's own validation: the copied plugin.json still lists the library that was not built.
+        let fromBuild = ["OK     plugin.json: H90 by NULL (effect, uid NNMO)",
+                         "ERROR  plugin.json \"file32\" = VST/h90-arm32.so does not exist in the plugin folder",
+                         "1 error, 6 warnings",
+                         "ERROR: validate.py reported problems with the output folder (see above)."]
+        #expect(StaleBuilds.onlyUnbuiltKindMissing(in: fromBuild, unbuilt: "file32"))
+        #expect(!StaleBuilds.onlyUnbuiltKindMissing(in: fromBuild, unbuilt: "file64"))
+        #expect(!StaleBuilds.onlyUnbuiltKindMissing(in: ["ERROR: validate.py reported problems"], unbuilt: "file32"))
     }
 }

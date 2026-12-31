@@ -187,7 +187,8 @@ final class BuildRunner {
         // host_sim reports FAIL lines but may still exit 0; treat them as failures.
         let reportedFailure = kind == .test && steps[i].log.contains { $0.contains("FAIL") }
         var passed = status == 0 && !reportedFailure
-        if kind == .validate, !passed, mpcTarget != .all,
+        // build.py validates too, so a build for one kind of MPC "fails" on the other kind's plugin.json line alone.
+        if kind == .validate || kind == .build, !passed, status != -1, !reportedFailure, mpcTarget != .all,
            StaleBuilds.onlyUnbuiltKindMissing(in: steps[i].log, unbuilt: mpcTarget == .arm64 ? "file32" : "file64") {
             passed = true
             steps[i].log.append("Plugin Studio: this build is for \(mpcTarget.title) MPCs, so plugin.json has no \(mpcTarget == .arm64 ? "file32" : "file64") on purpose. That is the only error: everything else validated. Build 32-bit and 64-bit for a plugin to share.")

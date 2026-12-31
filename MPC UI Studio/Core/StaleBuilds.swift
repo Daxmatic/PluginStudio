@@ -36,10 +36,15 @@ nonisolated enum StaleBuilds {
         return removed
     }
 
-    /// True when the validator's only error is the missing plugin.json key of the kind of MPC not built this time
-    /// (validate.py wants both; the installer wants no key for a library that isn't there).
+    /// True when the validator's only errors are about the kind of MPC not built this time: its plugin.json key is
+    /// missing (validate.py wants both; the installer wants no key for a library that isn't there), or the key is
+    /// there but its library is not (build.py copies the project's plugin.json, which lists both, before the
+    /// cleanup has run). The build's closing "ERROR: validate.py reported problems" line is not one of its own.
     static func onlyUnbuiltKindMissing(in log: [String], unbuilt key: String) -> Bool {
-        let errors = log.filter { $0.hasPrefix("ERROR") }
-        return errors == ["ERROR  plugin.json is missing required keys: \(key)"]
+        let errors = log.filter { $0.hasPrefix("ERROR") && !$0.hasPrefix("ERROR:") }
+        return !errors.isEmpty && errors.allSatisfy { line in
+            line == "ERROR  plugin.json is missing required keys: \(key)"
+                || (line.hasPrefix("ERROR  plugin.json \"\(key)\" = ") && line.hasSuffix("does not exist in the plugin folder"))
+        }
     }
 }
